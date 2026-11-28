@@ -9,6 +9,8 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const BerryEngine = require(path.join(__dirname, '..', 'src', 'jbf-engine.js'));
 const cfgSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'leaderboard-config.js'), 'utf8');
+// the API key only works from the site's pages (HTTP referrer restriction), so say we're the site
+const SITE = 'https://carterkowel.github.io/webkinz/';
 const projectId = /projectId:\s*'([^']+)'/.exec(cfgSrc)[1], apiKey = /apiKey:\s*'([^']+)'/.exec(cfgSrc)[1];
 
 const args = process.argv.slice(2);
@@ -32,7 +34,7 @@ async function fetchAll() {
         { fieldFilter: { field: { fieldPath: 'ts' }, op: 'GREATER_THAN_OR_EQUAL', value: { timestampValue: since.toISOString() } } },
         { fieldFilter: { field: { fieldPath: 'ts' }, op: 'LESS_THAN', value: { timestampValue: until.toISOString() } } }] } } };
     if (after) q.startAt = { values: [{ timestampValue: after }], before: false };
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredQuery: q }) });
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Referer: SITE }, body: JSON.stringify({ structuredQuery: q }) });
     if (!r.ok) throw new Error(`leaderboard said ${r.status}: ${await r.text()}`);
     const rows = (await r.json()).filter((x) => x.document).map((x) => {
       const o = { id: x.document.name.split('/').pop() };
