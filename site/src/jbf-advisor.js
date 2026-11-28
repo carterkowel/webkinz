@@ -85,17 +85,19 @@
   .live .stage { position:absolute; inset:0; overflow:hidden; }
   .live video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
   .live .ov { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-  .live .mk { fill:none; stroke:rgba(255,255,255,.7); stroke-width:2; }
-  .live .lockmk { stroke:#ffd23f; stroke-width:6; }
-  .live .ok { stroke:#3ddc84; stroke-width:5; } .live .bad { stroke:#ff5a5a; stroke-width:6; }
-  .live .halo { fill:none; stroke:rgba(10,8,20,.85); stroke-width:10; stroke-linejoin:round; }
-  .live .go { fill:rgba(255,255,255,.18); stroke:#fff; stroke-width:4; stroke-linejoin:round; animation:pulse 0.9s ease-in-out infinite alternate; }
-  @keyframes pulse { from { stroke-opacity:1; fill-opacity:1; } to { stroke-opacity:.35; fill-opacity:.3; } }
-  @media (prefers-reduced-motion: reduce) { .live .go { animation:none; } }
-  .live .okl { fill:#3ddc84; } .live .badl { fill:#ff5a5a; } .live .gol { fill:#fff; font-size:24px; stroke-width:5px; }
+  /* overlay: only what to touch is marked. A jar gets a thin outline and a round badge on its lid
+     (amber padlock: lock it, green check: keep, red cross: unlock); ROLL and the box to click get a
+     pulsing outline and a dark pill. Badges are narrow, so marks don't run into each other upright. */
+  .live .jh { fill:none; stroke:rgba(0,0,0,.5); stroke-width:6; }
+  .live .jo { fill:none; stroke-width:3; }
+  .live .k-lock { stroke:#ffc83d; animation:pulse 0.9s ease-in-out infinite alternate; } .live .k-ok { stroke:#35d07f; } .live .k-bad { stroke:#ff5d5d; }
+  .live .halo { fill:none; stroke:rgba(0,0,0,.55); stroke-width:7; stroke-linejoin:round; }
+  .live .go { fill:rgba(255,255,255,.14); stroke:#fff; stroke-width:3; stroke-linejoin:round; animation:pulse 0.9s ease-in-out infinite alternate; }
+  @keyframes pulse { from { stroke-opacity:1; fill-opacity:1; } to { stroke-opacity:.4; fill-opacity:.3; } }
+  @media (prefers-reduced-motion: reduce) { .live .go, .live .k-lock { animation:none; } }
+  .live .mini { width:1.05em; height:1.05em; vertical-align:-0.15em; }
+  .live .pill { fill:rgba(12,10,22,.82); } .live .ptxt { fill:#fff; font:800 14px system-ui,-apple-system,sans-serif; text-anchor:middle; letter-spacing:.04em; }
   .total { font-size:.88rem; color:var(--ink2); } .total input { width:5em; margin-left:4px; border:1px solid var(--line); border-radius:6px; padding:2px 4px; background:var(--bg); }
-  .live .lbl { fill:#fff; font:800 17px system-ui,sans-serif; text-anchor:middle; paint-order:stroke; stroke:#000; stroke-width:4px; }
-  .live .lk { fill:#ffd23f; }
   .ltop { position:absolute; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:flex-start; gap:8px;
     padding:max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 18px max(12px, env(safe-area-inset-left));
     background:linear-gradient(rgba(0,0,0,.75), transparent); font-size:.85rem; }
@@ -234,8 +236,10 @@
       const best = opts[0];
       let lockMap = null;
       if (best.type === 'keep') {
+        // of matching jars, keep the ones already locked first, so it never asks to swap one for its twin
         const need = best.keep.slice(); lockMap = [false, false, false, false, false];
-        s.jars.forEach((j, i) => { if (need[j] > 0) { lockMap[i] = true; need[j]--; } });
+        const order = [0, 1, 2, 3, 4].sort((a, b) => (s.locked[b] ? 1 : 0) - (s.locked[a] ? 1 : 0) || a - b);
+        order.forEach((i) => { const j = s.jars[i]; if (need[j] > 0) { lockMap[i] = true; need[j]--; } });
       }
       return { goal, opts, best, lockMap, fallback: goal !== s.goal };
     }
@@ -1018,16 +1022,37 @@
       const k = Math.min(W / vw, H / vh), ox = (W - vw * k) / 2, oy = (H - vh * k) / 2;
       const pt = (fx, fy) => [ox + fx * vw * k, oy + fy * vh * k];
       const ptsOf = (q) => q.map(([x, y]) => pt(x, y).map((n) => n.toFixed(1)).join(',')).join(' ');
-      const poly = (q, cls) => cls === 'go'
-        ? `<polygon points="${ptsOf(q)}" class="halo"/><polygon points="${ptsOf(q)}" class="go"/>`
-        : `<polygon points="${ptsOf(q)}" class="${cls}"/>`;
-      const label = (q, text, cls, below, inside) => {
-        const xs = q.map((p) => pt(p[0], p[1])[0]), ys = q.map((p) => pt(p[0], p[1])[1]);
-        const x = inside ? Math.min(...xs) + 0.8 * (Math.max(...xs) - Math.min(...xs)) : (Math.min(...xs) + Math.max(...xs)) / 2;
-        const y = inside ? (Math.min(...ys) + Math.max(...ys)) / 2 + 8 : below ? Math.max(...ys) + 24 : Math.min(...ys) - 10;
-        return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" class="lbl ${cls}">${text}</text>`;
+      const f1 = (n) => n.toFixed(1);
+      const span = (q) => { const p = q.map(([x, y]) => pt(x, y)), xs = p.map((v) => v[0]), ys = p.map((v) => v[1]);
+        return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; };
+      // a dark pill with white text centred on (cx, cy); tail: a little pointer under it
+      const pill = (cx, cy, text, tail) => {
+        const w = text.length * 9.5 + 16, h = 24, x = cx - w / 2, y = cy - h / 2;
+        return `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${h}" rx="12" class="pill"/>`
+          + (tail ? `<path d="M${f1(cx - 5)} ${f1(y + h - 0.5)} L${f1(cx)} ${f1(y + h + 5)} L${f1(cx + 5)} ${f1(y + h - 0.5)}Z" class="pill"/>` : '')
+          + `<text x="${f1(cx)}" y="${f1(cy + 5)}" class="ptxt">${text}</text>`;
       };
-      const boxQ = (bx) => [[bx.x, bx.y], [bx.x + bx.w, bx.y], [bx.x + bx.w, bx.y + bx.h], [bx.x, bx.y + bx.h]];
+      // the thing to press or click: pulsing outline, and a pill above it (ROLL) or on its top-right corner (points)
+      const target = (q, text, onCorner) => {
+        const b = span(q);
+        return `<polygon points="${ptsOf(q)}" class="halo"/><polygon points="${ptsOf(q)}" class="go"/>`
+          + (onCorner ? pill(b.x1 - 22, b.y0 - 2, text) : pill((b.x0 + b.x1) / 2, b.y0 - 18, text, true));
+      };
+      const ICON = {
+        lock: '<rect x="-5" y="-1" width="10" height="7.5" rx="1.5" fill="#1b1608"/><path d="M-3 -1V-3.5a3 3 0 0 1 6 0V-1" fill="none" stroke="#1b1608" stroke-width="2"/>',
+        ok: '<path d="M-4.5 .5L-1.5 3.5L4.5-3" fill="none" stroke="#06210f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+        bad: '<path d="M-3.5-3.5L3.5 3.5M3.5-3.5L-3.5 3.5" fill="none" stroke="#2a0606" stroke-width="2.6" stroke-linecap="round"/>',
+      };
+      const FILL = { lock: '#ffc83d', ok: '#35d07f', bad: '#ff5d5d' };
+      // a jar: outline plus a badge on the middle of its top edge, sized to the jar
+      const jar = (bx, kind) => {
+        const [x0, y0] = pt(bx.x, bx.y), [x1, y1] = pt(bx.x + bx.w, bx.y + bx.h);
+        const r = Math.max(8, Math.min(13, 0.2 * (x1 - x0))), cx = (x0 + x1) / 2, rx = Math.min(8, 0.1 * (x1 - x0));
+        const R = `x="${f1(x0)}" y="${f1(y0)}" width="${f1(x1 - x0)}" height="${f1(y1 - y0)}" rx="${f1(rx)}"`;
+        return `<rect ${R} class="jh"/><rect ${R} class="jo k-${kind}"/>`
+          + `<circle cx="${f1(cx)}" cy="${f1(y0)}" r="${f1(r + 1.5)}" fill="rgba(0,0,0,.55)"/><circle cx="${f1(cx)}" cy="${f1(y0)}" r="${f1(r)}" fill="${FILL[kind]}"/>`
+          + `<g transform="translate(${f1(cx)},${f1(y0)}) scale(${(r / 10).toFixed(3)})">${ICON[kind]}</g>`;
+      };
       // the game was seen a moment ago: keep showing what to do while the camera wobbles or blurs
       const view = L.good && now - L.goodAt < 2500 ? L.good : null;
       const portrait = vh > vw, hasHand = s.jars.every((j) => j !== null);
@@ -1035,7 +1060,6 @@
       const fix = note.startsWith('Recorded') ? '' : note;   // "Recorded 21 in Moonberry" belongs under Press ROLL only
       let marks = '', what = 'Point the camera at your game';
       let why = L.hintShown || (portrait ? 'Turn your phone sideways, then fit the jars, the SCORE and the scorecard on screen.' : 'Fit the jars, the SCORE and the scorecard on screen.');
-      if (view) view.boxes.forEach((bx) => { marks += poly(boxQ(bx), 'mk'); });
       const prize = this.score >= 141 ? ': 2 Moonberries!' : this.score >= 121 ? ': 1 Moonberry!' : '.';
       if (done) {
         what = `Game over: ${this.score} points${prize}`;
@@ -1044,7 +1068,7 @@
         if (!hasHand) {
           what = 'Press ROLL';
           why = note || (this.mask ? `Round ${this.round} of 9.` : 'New game: good luck!');
-          if (view.board) marks += poly(view.board.quads.roll, 'go') + label(view.board.quads.roll, 'PRESS', 'gol');
+          if (view.board) marks += target(view.board.quads.roll, 'ROLL');
         } else if (adv) {
           const best = adv.best;
           if (best.type === 'keep' && s.roll < 3) {
@@ -1052,23 +1076,26 @@
             const need = [], extra = [];
             adv.lockMap.forEach((want, i) => { if (want && !lockedNow[i]) need.push(i); if (!want && lockedNow[i]) extra.push(i); });
             const ready = need.length === 0 && extra.length === 0;
+            // the button says REROLL when this roll needed no locking or unlocking, ROLL when it did
+            const key = `${this.round}|${s.roll}|${s.jars.join('')}`;
+            if (L.lockKey !== key) { L.lockKey = key; L.lockFirst = !ready; } else if (!ready) L.lockFirst = true;
             view.boxes.forEach((bx, i) => {
-              const q = boxQ(bx), want = adv.lockMap[i];
-              if (ready) { if (want) marks += poly(q, 'mk ok') + label(q, 'KEEP', 'okl', true); }
-              else if (want && lockedNow[i]) marks += poly(q, 'mk ok') + label(q, 'LOCKED ✓', 'okl', true);
-              else if (want) marks += poly(q, 'mk lockmk') + label(q, 'LOCK', 'lk', true);
-              else if (lockedNow[i]) marks += poly(q, 'mk bad') + label(q, 'UNLOCK', 'badl', true);
+              const want = adv.lockMap[i];
+              if (want) marks += jar(bx, ready || lockedNow[i] ? 'ok' : 'lock');
+              else if (lockedNow[i]) marks += jar(bx, 'bad');
             });
             const PLURAL = ['Jumbleberries', 'Sugarberries', 'Pickleberries', 'Moonberries', 'Flies'];
             const keepNames = best.keep.map((n, i) => (n === 0 ? '' : n === 1 ? BERRY[i].name : `${n} ${PLURAL[i]}`)).filter(Boolean).join(', ');
             if (ready) {
               what = best.keep.some((n) => n > 0) ? 'Jars locked. Now press ROLL' : 'Press ROLL to re-roll all five';
               why = best.keep.some((n) => n > 0) ? `Keeping ${keepNames}. ${this.metric(adv.goal, best)}` : this.metric(adv.goal, best);
-              if (view.board) marks += poly(view.board.quads.roll, 'go') + label(view.board.quads.roll, 'PRESS', 'gol');
+              if (view.board) marks += target(view.board.quads.roll, L.lockFirst ? 'ROLL' : 'REROLL');
             } else {
               const parts = [];
-              if (need.length) parts.push(`Lock the ${need.length === 1 ? 'jar' : need.length + ' jars'} marked LOCK`);
-              if (extra.length) parts.push(`${parts.length ? 'unlock' : 'Unlock'} the ${extra.length === 1 ? 'jar' : extra.length + ' jars'} marked UNLOCK`);
+              // the same badge as on the jar, in the sentence
+              const mini = (kind) => `<svg class="mini" viewBox="-12 -12 24 24" aria-hidden="true"><circle r="11" fill="${FILL[kind]}"/>${ICON[kind]}</svg>`;
+              if (need.length) parts.push(`Lock the ${need.length === 1 ? 'jar' : need.length + ' jars'} marked ${mini('lock')}`);
+              if (extra.length) parts.push(`${parts.length ? 'unlock' : 'Unlock'} the ${extra.length === 1 ? 'jar' : extra.length + ' jars'} marked ${mini('bad')}`);
               what = parts.join(' and ');
               why = `Keep ${keepNames}, then press ROLL.`;
             }
@@ -1077,7 +1104,7 @@
             what = `Click ${BOX[box]} for ${pts} point${pts === 1 ? '' : 's'}`;
             why = fix || this.metric(adv.goal, best);
             const q = view.board && view.board.quads.cells[box];
-            if (q) marks += poly(q, 'go') + label(q, `+${pts}`, 'gol', false, true);
+            if (q) marks += target(q, `+${pts}`, true);
           }
         } else { what = 'Reading your game…'; why = ''; }
       } else if (L.cur && L.cur.status === 'partial') { what = 'Waiting for the dice to stop…'; why = ''; }

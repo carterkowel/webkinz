@@ -23,7 +23,7 @@
     { name: 'Five alike', rule: 'All 5 match: total of all' }, { name: 'Medley', rule: 'One of each fruit: total of all' },
     { name: 'Free pick', rule: 'Total of all dice' },
   ];
-  const STAR1 = 121, STAR2 = 141, STORE = 'bramble-dice-stats-v1', NAME_KEY = 'bramble-dice-name';
+  const STAR1 = 121, STAR2 = 141, STORE = 'bramble-dice-stats-v1', NAME_KEY = 'bramble-dice-name', CLAIMS = 'bramble-dice-claims-v1';
 
   const GLYPH = [
     // redcurrant: a little cluster on a stem
@@ -103,6 +103,11 @@
   .submit { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .submit input { border:1.5px solid var(--line); background:var(--bg); border-radius:10px; padding:8px 10px; width:12rem; max-width:100%; }
   .msg { font-size:.88rem; color:var(--ink2); } .msg.err { color:var(--bad); }
+  .claim { border:1.5px dashed var(--coach); border-radius:10px; padding:8px 10px; font-size:.95rem; display:grid; gap:2px; }
+  .claim b { font-family:ui-monospace, Menlo, Consolas, monospace; letter-spacing:.06em; font-size:1.1rem; }
+  .claim span, .claims { font-size:.8rem; color:var(--ink2); }
+  .claims ul { margin:6px 0 0; padding-left:1.1rem; } .claims b { font-family:ui-monospace, Menlo, Consolas, monospace; }
+  .notice { font-size:.88rem; font-weight:700; }
   .tabs { display:flex; gap:6px; flex-wrap:wrap; }
   .tabs button { border:1.5px solid var(--line); background:transparent; border-radius:9px; padding:5px 10px; cursor:pointer; font-size:.88rem; }
   .tabs button[aria-pressed="true"] { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
@@ -128,6 +133,21 @@
   const save = (s) => { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) { /* storage unavailable */ } };
   const getName = () => { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } };
   const setName = (n) => { try { localStorage.setItem(NAME_KEY, n); } catch (e) { /* ignore */ } };
+  // Claim codes: each leaderboard entry stores only a hash of a code the player is shown, so whoever
+  // holds the code can prove the entry is theirs (for prizes) and nobody else can, even with the same nickname.
+  const loadClaims = () => { try { return JSON.parse(localStorage.getItem(CLAIMS)) || []; } catch (e) { return []; } };
+  const saveClaim = (c) => { try { localStorage.setItem(CLAIMS, JSON.stringify([c, ...loadClaims()].slice(0, 30))); } catch (e) { /* ignore */ } };
+  const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O or 1/I/L to mix up
+  const newCode = () => {
+    const r = crypto.getRandomValues(new Uint8Array(8));
+    const c = Array.from(r, (x) => CODE_CHARS[x % CODE_CHARS.length]).join('');
+    return c.slice(0, 4) + '-' + c.slice(4);
+  };
+  // same as site/tools/contest.js: SHA-256 of the code without its dash, first 24 hex digits
+  const hashCode = async (code) => {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code.toUpperCase().replace(/[^A-Z0-9]/g, '')));
+    return Array.from(new Uint8Array(buf), (x) => x.toString(16).padStart(2, '0')).join('').slice(0, 24);
+  };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const NAME_OK = /^[A-Za-z0-9 _.\-]{1,20}$/;
   // The board is public and many players are kids, so rude names are turned away. firestore.rules
@@ -157,9 +177,20 @@
     const val = (v) => (v.integerValue !== undefined ? Number(v.integerValue) : v.doubleValue !== undefined ? Number(v.doubleValue)
       : v.stringValue !== undefined ? v.stringValue : v.timestampValue !== undefined ? v.timestampValue : null);
     return {
-      add: (e) => call(`${root}/${coll}?${key}`, { fields: {
-        name: { stringValue: e.name }, score: { integerValue: String(e.score) }, lost: { doubleValue: e.lost },
-        ts: { timestampValue: new Date().toISOString() }, v: { integerValue: '1' } } }),
+      // v2 entries carry the claim-code hash and the game's moves (so a prize winner's game can be checked);
+      // if the published rules don't accept them yet, the entry goes in without (v1) and has no claim code
+      add: async (e) => {
+        const f = { name: { stringValue: e.name }, score: { integerValue: String(e.score) }, lost: { doubleValue: e.lost },
+          ts: { timestampValue: new Date().toISOString() } };
+        if (e.claim) {
+          try {
+            await call(`${root}/${coll}?${key}`, { fields: { ...f, v: { integerValue: '2' }, claim: { stringValue: e.claim }, log: { stringValue: e.log } } });
+            return true;
+          } catch (err) { if (!/ 403$/.test(err.message)) throw err; }
+        }
+        await call(`${root}/${coll}?${key}`, { fields: { ...f, v: { integerValue: '1' } } });
+        return false;
+      },
       top: async (field, dir, n = 15) => {
         const rows = await call(`${root}:runQuery?${key}`, { structuredQuery: {
           from: [{ collectionId: coll }], orderBy: [{ field: { fieldPath: field }, direction: dir }], limit: n } });
@@ -185,7 +216,7 @@
 
     newGame() {
       this.g = { round: 1, roll: 0, dice: [null, null, null, null, null], held: [false, false, false, false, false],
-        boxes: Array(9).fill(null), score: 0, decisions: [], undo: null, over: false, review: null, submitted: null };
+        boxes: Array(9).fill(null), score: 0, decisions: [], undo: null, over: false, review: null, submitted: null, log: '' };
       this.rolling = [];
     }
     get mask() { return this.g.boxes.reduce((m, v, i) => (v === null ? m : m | (1 << i)), 0); }
@@ -200,6 +231,9 @@
       }
       this.rolling = [];
       g.dice = g.dice.map((d, i) => { if (g.roll > 0 && g.held[i]) return d; this.rolling.push(i); return BerryEngine.rollDie(); });
+      // the game's moves, for checking a prize winner's game (site/tools/contest.js): each roll's dice,
+      // the jars held before a re-roll between slashes, then the box after a colon; rounds split by commas
+      g.log += (g.roll > 0 ? '/' + g.held.map((h) => (h ? 1 : 0)).join('') + '/' : '') + g.dice.join('');
       g.roll += 1;
       g.undo = null;
       this.render();
@@ -219,6 +253,7 @@
       g.decisions.push({ st, move: { type: 'score', box: c }, coached: this.coachOn });
       const pts = BerryEngine.scoreBox(st.hand, c);
       g.boxes[c] = pts; g.score += pts;
+      g.log += ':' + c + (g.round < 9 ? ',' : '');
       g.round += 1; g.roll = 0; g.dice = [null, null, null, null, null]; g.held = [false, false, false, false, false];
       this.rolling = [];
       if (g.round > 9) this.finish();
@@ -271,8 +306,13 @@
       setName(name);
       g.submitted = { sending: true }; this.render();
       try {
-        await this.lb.add({ name, score: g.score, lost: Math.min(150, Math.round(g.review.lost * 10) / 10) });
-        g.submitted = { ok: true, name };
+        let code = null, claim = null;
+        try { code = newCode(); claim = await hashCode(code); } catch (e) { code = null; }   // needs https
+        const lost = Math.min(150, Math.round(g.review.lost * 10) / 10);
+        const withCode = await this.lb.add({ name, score: g.score, lost, claim, log: g.log });
+        if (!withCode) code = null;
+        if (code) saveClaim({ code, name, score: g.score, t: Date.now() });
+        g.submitted = { ok: true, name, code };
         this.board.open = true;
         await this.loadBoard('score');
       } catch (e) {
@@ -398,8 +438,15 @@
         <div class="tabs" role="group" aria-label="Leaderboard">
           <button data-tab="score" aria-pressed="${b.tab === 'score'}">Top scores</button>
           <button data-tab="lost" aria-pressed="${b.tab === 'lost'}">Sharpest games</button></div>
+        ${window.BRAMBLE_LEADERBOARD && window.BRAMBLE_LEADERBOARD.notice ? `<div class="notice">${esc(window.BRAMBLE_LEADERBOARD.notice)}</div>` : ''}
         <div class="msg">${b.tab === 'score' ? 'Highest single-game scores.' : 'Fewest points given away compared with perfect play: the skill board, with luck taken out.'} Coach-off games only.</div>
-        ${body}</div>`;
+        ${body}${this.claimsList()}</div>`;
+    }
+    claimsList() {
+      const c = loadClaims();
+      if (!c.length) return '';
+      return `<details class="claims"><summary>Your claim codes (this device)</summary><ul>${c.map((x) =>
+        `<li><b>${esc(x.code)}</b> · ${esc(x.name)} · ${Number(x.score)} · ${new Date(x.t).toLocaleDateString()}</li>`).join('')}</ul></details>`;
     }
 
     // ================================================================ trainer mode
@@ -538,7 +585,8 @@
       if (this.lb) {
         const s = g.submitted;
         if (r.coached) submitHtml = '<div class="msg">Games played with the coach on can\'t go on the leaderboard.</div>';
-        else if (s && s.ok) submitHtml = `<div class="msg">Added to the leaderboard as <b>${esc(s.name)}</b>.</div>`;
+        else if (s && s.ok) submitHtml = `<div class="msg">Added to the leaderboard as <b>${esc(s.name)}</b>.</div>${s.code ? `
+          <div class="claim">Claim code: <b>${s.code}</b><span>Keep it private. If this score wins a prize, this code proves it's yours. It's also saved on this device, under Leaderboard.</span></div>` : ''}`;
         else submitHtml = `<div class="msg">Everyone can see the leaderboard, so use a nickname, not your real name.</div>
           <form class="submit"><input id="bd-name" maxlength="20" placeholder="Nickname" value="${esc(this.typedName !== undefined ? this.typedName : getName())}" aria-label="Nickname for the leaderboard">
           <button class="roll" type="submit" ${s && s.sending ? 'disabled' : ''}>${s && s.sending ? 'Saving…' : 'Add to leaderboard'}</button></form>

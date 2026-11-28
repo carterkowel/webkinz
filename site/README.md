@@ -71,6 +71,17 @@ What the rules allow:
 
 Only games played with the coach off can be submitted.
 
+**Claim codes (for prizes).** When a player adds a score, the page shows them a private claim code (like `K7MQ-4TXP`) and keeps it on their device under Leaderboard → "Your claim codes". The entry stores only a hash of the code, plus the game's moves. Nicknames aren't unique, so to pay out a prize, ask the winner to send you their code and check it:
+
+```bash
+node site/tools/contest.js --since 2026-12-01 --until 2026-12-15        # top 20 in that window, with checks
+node site/tools/contest.js claim K7MQ-4TXP --since 2026-12-01           # whose entry is this code?
+```
+
+It reads the public board and changes nothing. "moves: ok" means the saved moves replay to the posted score and points given away (a forged entry that skips the game fails); it can't prove the dice were random, so look twice at a winner far ahead of everyone. Entries posted from a page cached before claim codes have none and can't be claimed. Ties go to whoever posted first. Set `notice` in `leaderboard-config.js` to show a line (say, a contest's end date) at the top of the board.
+
+Claim codes need the rules in `firestore.rules` from November 2026 or later: paste them into the console and **Publish** before deploying the page (the page falls back to entries without codes until then).
+
 **Moderation and honesty.** Because the game runs in the browser, a determined person could post a fake score. The rules block impossible values, but they can't prove a game was really played. To remove an entry, go to Firebase console → Firestore Database → `scores` → the entry → **Delete document**.
 
 The artifact preview copies (`artifact/`) leave the leaderboard out, because published Claude artifacts can't reach outside servers.
@@ -91,6 +102,7 @@ Edit the pages in `src/`. `report.html` gets its numbers from `page_data.json` a
 node site/test_engine.js       # the browser solver matches the Python one
 node site/test_replay.js       # three real games, replayed through the live camera helper
 node site/test_live.js         # simulated games through the live camera helper, with misreads
+node site/test_claims.js       # leaderboard entries: claim codes and saved moves check out
 ```
 
 `test_replay.js` replays three real games recorded with the live camera (two with the phone sideways, one upright): `test_data/*.jsonl.gz` holds what `jbf-camera.js` read from each frame, 6 a second (numbers only, no pictures). It works out what the game showed from the whole recording at once and checks that the helper, which only sees each frame as it comes, kept up: its scorecard wrong under 3% of the time, never for 3 seconds or more, and no box missed. Add `v` to print each game's timeline; `ADVISOR=path` tests another copy of `jbf-advisor.js`. The version before these recordings fails it (44% wrong on the upright game). Run it after any change to the live camera logic.
@@ -118,6 +130,7 @@ node site/test_live.js         # simulated games through the live camera helper,
   * **Boxes scored 0** don't move the SCORE, but the game shows "0" in the box, so the scorecard settles them (by the rules above).
   * **Steady advice:** what to do stays on screen while the camera wobbles; it only asks you to point the camera after about 2.5 seconds without the game.
   * **Fixing by hand:** the roll and the score in the camera view's top line can be tapped, for the rare time the camera can't tell.
+* **What it draws.** Only what to touch is marked, so the game stays visible. A jar gets a thin outline and a round badge on its lid: amber padlock (lock it), green check (keep it), red cross (unlock it); the instruction underneath shows the same badges. The ROLL button gets a pulsing outline and a pill reading **REROLL** when no lids needed changing for this roll, or **ROLL** when they did (and at the start of a round). The box to click gets a pulsing outline and its points. Among matching berries, it keeps the jars you've already locked rather than asking you to swap one for its twin.
 * **Hold the phone sideways.** The game is wider than it is tall, so sideways it fills more of the camera picture and reads better; upright, the x3 sign is often cut off. Sideways, the advice moves to a side panel so nothing covers the game. The helper gives tips when the game is cut off or too small ("Turn your phone sideways", "Aim a little lower", "Move a little closer").
 * **Reading the SCORE and the x3 sign.** `jbf-camera.js` cuts the SCORE field out of the frame, straightens it and matches each digit against built-in digit shapes (17 bold fonts, the game's own 0, 1, 2, 3, 5, 6, 7 and 9 from photos, and all ten of the game's digits from about 1,500 frames of three live-camera recordings). The x3 sign's digit is matched the same way. There is no OCR library to download, and it takes a few milliseconds a frame. A number only counts when every digit is a clear match and it holds for a few frames. Tested with each recording left out of the game digits in turn, the SCORE read right in 1,141 of 1,249 frames and was unsure on the rest (none wrong); before the recordings' digits were added, a SCORE with a 5 in it (53, 65) often couldn't be read for a whole round.
 * **Reading the scorecard.** Seen at an angle, the scorecard is tilted against the jar row and its columns come out different widths, so the reader doesn't place the boxes from the jars. It finds the scorecard's top and bottom edges (where its bright boxes meet the brown frame) to place the rows, then finds each box along its row by its colour (red, yellow or green, then purple or blue, then blue, split by the icons). A box has a number when there's a narrow patch of near-pure white in its lower half, 30-60% of the way along, with the box's colour on both sides, a dark outline, and the label's dark letters right above it (the icons' glow and pale shading have none of these). On 46 hand-checked frames from the recordings: 79% of filled boxes read filled, 9% blank and the rest "can't tell"; the only empty box read as filled was one the mouse was over (the game shows the would-be points there). Faint white counts as "can't tell", never blank.

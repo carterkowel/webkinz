@@ -3,26 +3,43 @@ rules_version = '2';
 // Bramble Dice leaderboard. Paste into Firebase console > Firestore Database > Rules > Publish.
 // Anyone can read the board and add one well-formed entry; nobody can edit or delete
 // entries from the page (remove bad ones yourself in the Firebase console).
+// v2 entries (current page) also carry a claim-code hash and the game's moves; v1 entries
+// (pages cached from before) don't, so they can't be claimed for a prize.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /scores/{entry} {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(['name', 'score', 'lost', 'ts', 'v'])
-        && request.resource.data.keys().hasAll(['name', 'score', 'lost', 'ts', 'v'])
-        && request.resource.data.name is string
-        && request.resource.data.name.matches('^[A-Za-z0-9 _.-]{1,20}$')
-        // rude names (same list as BLOCKED in bramble-dice.js)
-        && !request.resource.data.name.lower().matches('.*(fuck|fuk|fck|shit|bitch|cunt|dick|pussy|penis|vagina|porn|slut|whore|nigg|fag|retard|nazi|hitler|kkk|twat|wank|bastard|tits|sexy).*')
-        && request.resource.data.score is int
-        && request.resource.data.score >= 0 && request.resource.data.score <= 237
-        && request.resource.data.lost is number
-        && request.resource.data.lost >= 0 && request.resource.data.lost <= 150
-        && request.resource.data.ts is timestamp
-        && request.resource.data.ts > request.time - duration.value(24, 'h')
-        && request.resource.data.ts < request.time + duration.value(24, 'h')
-        && request.resource.data.v == 1;
+      allow create: if common(request.resource.data) && (v1(request.resource.data) || v2(request.resource.data));
       allow update, delete: if false;
     }
+    function common(d) {
+      return d.name is string
+        && d.name.matches('^[A-Za-z0-9 _.-]{1,20}$')
+        // rude names (same list as BLOCKED in bramble-dice.js)
+        && !d.name.lower().matches('.*(fuck|fuk|fck|shit|bitch|cunt|dick|pussy|penis|vagina|porn|slut|whore|nigg|fag|retard|nazi|hitler|kkk|twat|wank|bastard|tits|sexy).*')
+        && d.score is int
+        && d.score >= 0 && d.score <= 237
+        && d.lost is number
+        && d.lost >= 0 && d.lost <= 150
+        && d.ts is timestamp
+        && d.ts > request.time - duration.value(24, 'h')
+        && d.ts < request.time + duration.value(24, 'h');
+    }
+
+    function v1(d) {
+      return d.keys().hasOnly(['name', 'score', 'lost', 'ts', 'v'])
+        && d.keys().hasAll(['name', 'score', 'lost', 'ts', 'v'])
+        && d.v == 1;
+    }
+
+    function v2(d) {
+      return d.keys().hasOnly(['name', 'score', 'lost', 'ts', 'v', 'claim', 'log'])
+        && d.keys().hasAll(['name', 'score', 'lost', 'ts', 'v', 'claim', 'log'])
+        && d.v == 2
+        && d.claim is string && d.claim.matches('^[0-9a-f]{24}$')
+        && d.log is string && d.log.size() <= 400 && d.log.matches('^[0-8/:,]+$');
+    }
+
     // everything else is closed
     match /{document=**} {
       allow read, write: if false;

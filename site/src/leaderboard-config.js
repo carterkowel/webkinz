@@ -6,4 +6,6 @@
 window.BRAMBLE_LEADERBOARD = {
   projectId: 'bramble-dice',
   apiKey: 'AIzaSyAWQhV0j36GLznXw41kaBLHg-dYu6AWt7U',
+  // optional line shown at the top of the leaderboard, e.g. a contest's end date; '' shows nothing
+  notice: 'Contest: #1 on Top scores at 11:59 pm Pacific on December 15 wins 10,000 KinzCash. Keep your claim code!',
 };
