@@ -38,12 +38,12 @@ SITE_URL = 'https://carterkowel.github.io/webkinz/'
 # One-line descriptions for search results and link previews
 DESCRIPTIONS = {
     'index.html': 'Perfect play for the Webkinz dice game Jumbleberry Fields: the real odds of 1 and 2 Moonberries, '
-                  'a 9-number par sheet, a live phone helper and a free practice game.',
+                  'a live phone helper and a free practice game.',
     'helper.html': 'Point your phone at Jumbleberry Fields and it shows which jars to lock and which box to click, '
                    'using perfect-play math. Free, unofficial fan tool.',
     'play.html': 'Bramble Dice: a free berry dice game with a coach, a trainer and a leaderboard. '
                  'Same odds and scoring math as Jumbleberry Fields.',
-    'method.html': 'How Jumbleberry Fields was solved exactly, step by step, with a live "ask the solver" panel.',
+    'method.html': 'How Jumbleberry Fields was solved exactly, step by step, with a live "ask the solver" panel and a 9-number par sheet.',
     'cheatsheet.html': 'A one-page cheat sheet for playing Jumbleberry Fields well.',
 }
 SHARE = """<meta name="description" content="{desc}">

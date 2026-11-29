@@ -44,11 +44,11 @@
           svg { width:112px; height:112px; flex:none; border-radius:6px; }
           b { display:block; color:var(--ink, inherit); font-size:1rem; }
           p { margin:.2rem 0 0; color:var(--ink-2, var(--ink2, inherit)); font-size:.9rem; line-height:1.4; }
-          a { color:var(--accent, inherit); word-break:break-all; }
+          a { color:var(--accent, inherit); overflow-wrap:break-word; } .url { display:block; margin-top:.15rem; }
         </style>
         <div class="card">${svgFor(qrcode, url.href)}
           <div><b>${esc(this.getAttribute('label') || 'Open this on your phone')}</b>
-          <p>${esc(note)} Or type <a href="${esc(url.href)}">${esc(url.host + url.pathname + url.hash)}</a></p></div>
+          <p>${esc(note)} <span class="url">Or type <a href="${esc(url.href)}">${esc(url.host + url.pathname + url.hash).split('/').join('/<wbr>')}</a></span></p></div>
         </div>`;
       }).catch(() => {});
     }

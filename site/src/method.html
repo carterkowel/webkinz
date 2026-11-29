@@ -8,7 +8,7 @@
 :root {
   --bg: #f4f6ef; --surface: #ffffff; --ink: #231d33; --ink-2: #57516a; --muted: #8a8598;
   --line: #dcdfd2; --grid: #e6e8de; --accent: #5b3aa8; --accent-soft: #ece6f8;
-  --jumble: #d8433b; --sugar: #e2a60f; --pickle: #4b9a39; --moon: #6f45c6; --fly: #46434f; --chip-ink: #ffffff;
+  --jumble: #d8433b; --sugar: #e2a60f; --pickle: #4b9a39; --moon: #6f45c6; --fly: #46434f; --chip-ink: #ffffff; --neg: #d0605a;
   --font-display: 'Fredoka', 'Trebuchet MS', system-ui, sans-serif;
   --font-body: 'Nunito Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-data: 'DM Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
@@ -18,13 +18,13 @@
   :root:not([data-theme="light"]) {
     --bg: #15131c; --surface: #1e1b27; --ink: #f0edf6; --ink-2: #c4bfd2; --muted: #8f8a9e;
     --line: #322e3f; --grid: #2a2735; --accent: #b39af0; --accent-soft: #2a2340;
-    --jumble: #e5534a; --sugar: #e9b52c; --pickle: #5aab47; --moon: #8f6ee8; --fly: #6a6774; color-scheme: dark;
+    --jumble: #e5534a; --sugar: #e9b52c; --pickle: #5aab47; --moon: #8f6ee8; --fly: #6a6774; --neg: #e2827d; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #15131c; --surface: #1e1b27; --ink: #f0edf6; --ink-2: #c4bfd2; --muted: #8f8a9e;
   --line: #322e3f; --grid: #2a2735; --accent: #b39af0; --accent-soft: #2a2340;
-  --jumble: #e5534a; --sugar: #e9b52c; --pickle: #5aab47; --moon: #8f6ee8; --fly: #6a6774; color-scheme: dark;
+  --jumble: #e5534a; --sugar: #e9b52c; --pickle: #5aab47; --moon: #8f6ee8; --fly: #6a6774; --neg: #e2827d; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.6; }
@@ -85,6 +85,54 @@ td.r, th.r { text-align: right; }
 .oval { text-align: right; font-family: var(--font-data); font-size: 0.85rem; }
 .explain { font-size: 0.92rem; color: var(--ink-2); }
 @media (max-width: 34rem) { .orow { grid-template-columns: 1fr 4rem; } .otrack { grid-column: 1 / -1; grid-row: 2; } }
+/* par sheet grid */
+.card { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; background: var(--line); border-radius: 16px; padding: 6px; }
+.cell { background: var(--surface); border-radius: 11px; padding: 0.7rem 0.8rem; display: grid; gap: 0.1rem; align-content: start; min-width: 0; }
+.cell .bx { font-weight: 800; font-size: 0.95rem; display: flex; gap: 0.4rem; align-items: center; }
+.cell .bx .berry { width: 1.1rem; height: 1.1rem; font-size: 0.6rem; }
+.cell .par { font-family: var(--font-display); font-weight: 600; font-size: 2rem; line-height: 1.1; color: var(--accent); }
+.cell .why { font-size: 0.82rem; color: var(--ink-2); line-height: 1.35; }
+.parsteps { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.5rem; }
+details.ex { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 0.8rem 1rem; }
+details.ex summary { cursor: pointer; font-weight: 800; }
+details.ex[open] summary { margin-bottom: 0.7rem; }
+.ex-list { display: grid; gap: 0.7rem; }
+.ex summary .tag { font-family: var(--font-data); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; margin-left: 0.4rem; }
+.ex-body { display: grid; gap: 0.8rem; }
+.ex-setup { display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; align-items: center; font-size: 0.92rem; color: var(--ink-2); }
+.pill { display: inline-block; font-size: 0.78rem; padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); text-decoration: line-through; }
+.barlist { display: grid; gap: 0.35rem; }
+.brow { display: grid; grid-template-columns: minmax(7rem, 11rem) 1fr 3.2rem; gap: 0.6rem; align-items: center; padding: 0.25rem 0.4rem; border-radius: 8px; }
+.brow.win { background: var(--accent-soft); }
+.bname { font-size: 0.9rem; line-height: 1.2; } .bname small { display: block; color: var(--muted); font-size: 0.75rem; }
+.brow.win .bname { font-weight: 800; }
+.btrack { position: relative; height: 0.9rem; }
+.btrack::before { content: ""; position: absolute; left: 50%; top: -0.2rem; bottom: -0.2rem; width: 1px; background: var(--muted); }
+.bfill { position: absolute; top: 0.1rem; height: 0.7rem; border-radius: 3px; }
+.bfill.pos { background: var(--accent); } .bfill.neg { background: var(--neg); }
+.bval { font-family: var(--font-data); font-size: 0.85rem; text-align: right; font-variant-numeric: tabular-nums; }
+.brow.win .bval { font-weight: 700; color: var(--accent); }
+.ex-lesson { font-size: 0.95rem; }
+@media (max-width: 34rem) { .brow { grid-template-columns: 1fr 3rem; } .brow .btrack { grid-column: 1 / -1; grid-row: 2; } }
+details.ex > p { margin-bottom: 0.4rem; }
+.ex-step { display: grid; gap: 0.35rem; padding-block: 0.6rem; border-top: 1px solid var(--grid); }
+.ex-step .lbl { font-family: var(--font-data); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.ex table { font-size: 0.9rem; } .ex td.win { font-weight: 800; color: var(--accent); }
+.hand { display: inline-flex; gap: 0.25rem; flex-wrap: wrap; align-items: center; }
+/* box-by-box: endgame table + keep-it-open small multiples */
+.chase td:first-child { font-weight: 700; white-space: nowrap; }
+.chase td.rule { color: var(--ink-2); }
+.mults { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+.mult { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0.55rem 0.7rem 0.4rem; display: grid; gap: 0.1rem; min-width: 0; }
+.mult b { font-size: 0.88rem; } .mult .rng { font-family: var(--font-data); font-size: 0.75rem; color: var(--ink-2); }
+.mult svg { width: 100%; height: auto; display: block; }
+.mult.dump { border-color: var(--accent); }
+@media (max-width: 34rem) { .mults { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 34rem) {
+  .cell { padding: 0.55rem 0.55rem; }
+  .cell .par { font-size: 1.6rem; }
+  .cell .why { display: none; }
+}
 footer { padding-top: 3rem; display: grid; gap: 0.6rem; font-size: 0.9rem; color: var(--ink-2); }
 </style>
 
@@ -146,7 +194,7 @@ footer { padding-top: 3rem; display: grid; gap: 0.6rem; font-size: 0.9rem; color
   <section class="col" id="prizes">
     <p class="eyebrow">4 · Playing for prizes</p>
     <h2>When the score you need matters</h2>
-    <p>Maximising the average ignores the prize lines. To play for them, the solver needs one more fact: <b>how many points you've banked</b>. Anything above 141 counts the same, so the banked score only needs 142 values (0 to 141). That turns 512 scorecards into about 73,000. The payoff at the end is no longer points but Moonberries: 1 for 121 to 140 and 2 for 141 or more. Running the same backwards process gives the best achievable chance of each prize from any position, and the strategy that wins the most Moonberries over time: <b class="num" id="moon">0.67</b> a game. It takes about a second.</p>
+    <p>Maximizing the average ignores the prize lines. To play for them, the solver needs one more fact: <b>how many points you've banked</b>. Anything above 141 counts the same, so the banked score only needs 142 values (0 to 141). That turns 512 scorecards into about 73,000. The payoff at the end is no longer points but Moonberries: 1 for 121 to 140 and 2 for 141 or more. Running the same backwards process gives the best achievable chance of each prize from any position, and the strategy that wins the most Moonberries over time: <b class="num" id="moon">0.67</b> a game. It takes about a second.</p>
     <p>This is the part a Yahtzee solve usually leaves out. Beating a target is a different goal from scoring the most on average, and here I could solve it exactly.</p>
   </section>
 
@@ -157,11 +205,39 @@ footer { padding-top: 3rem; display: grid; gap: 0.6rem; font-size: 0.9rem; color
     <div class="tablewrap"><table>
       <thead><tr><th>Zero in round 1</th><th class="r">Points it costs on average</th></tr></thead>
       <tbody id="zero-body"></tbody></table></div>
-    <p>Basket of 5 is by far the cheapest box to give up. Free Roll and Basket of 3 are the most expensive. The par sheet on the main page is built from the same idea.</p>
+    <p>Basket of 5 is by far the cheapest box to give up. Free Roll and Basket of 3 are the most expensive. The par sheet below is built from the same idea.</p>
+  </section>
+
+  <section class="col" id="par">
+    <p class="eyebrow">6 · A shortcut you can remember</p>
+    <h2>Nine numbers that get you within 2 points of perfect</h2>
+    <p>Nobody can run the solver in their head, so I boiled it down to one number per box. A <b>par</b> is what an open box is worth to you. When a round ends, score your hand in the box where <b>points minus par</b> is biggest. A bad round goes where it hurts least compared with par.</p>
+    <div class="card" id="parcard" role="table" aria-label="Par sheet"></div>
+    <ol class="parsteps">
+      <li><b>Each roll, choose one open box to chase:</b> the one where you can most likely beat its par from the berries you have.</li>
+      <li><b>Lock the berries that help that box,</b> and re-roll the rest.</li>
+      <li><b>After the last roll, score the hand where points minus par is highest.</b> Five Sugarberries are 10 points. That is 0 against par in the Sugarberry box but +4 in Basket of 5, so Basket of 5 wins.</li>
+    </ol>
+    <h3>Four examples</h3>
+    <p>The first is a clear call. The others are where instinct and the par sheet disagree. Every example matches what the exact solver does in that spot.</p>
+    <div class="ex-list" id="par-examples"></div>
+    <p>Played this way the par sheet averages <b class="num" id="par-avg">119.8</b>, <span id="par-pct">98%</span> of perfect play, and reaches 121 in <span id="par-121">48%</span> of games. Both habits that matter most are built in: Jumbleberry and Sugarberry are valued at their maximum, so they are never used as dumps, and Basket of 5 is cheap.</p>
+  </section>
+
+  <section class="col" id="boxes">
+    <p class="eyebrow">7 · Box by box</p>
+    <h2>How to chase each box, and which ones fade</h2>
+    <p>Sometimes a round has one job: fill a particular box. Here's how perfect play chases each box on its own for a full round, starting from a fresh roll, and what it gets.</p>
+    <div class="tablewrap"><table class="chase">
+      <thead><tr><th>Box</th><th>How to chase it</th><th class="r">Average</th><th class="r">Scores anything</th></tr></thead>
+      <tbody id="chase-body"></tbody></table></div>
+    <p>A box left open doesn't keep its value. The charts show what each box ends up scoring, on average, if it's still open at the start of each round. Jumbleberry, Sugarberry and Free Roll hold their value to the end, so they're safe to leave for later. The baskets, Mixed Basket and Moonberry need luck, and the fewer rounds left to find it, the less they're worth. Basket of 5 starts lowest and ends near 2, which is why it's the box to sacrifice.</p>
+    <div class="mults" id="mults" role="list"></div>
+    <p class="note">Each chart runs from round 1 to round 9 on the same 0–22 point scale.</p>
   </section>
 
   <section class="col" id="checks">
-    <p class="eyebrow">6 · Checking the answer</p>
+    <p class="eyebrow">8 · Checking the answer</p>
     <h2>How I know it's right</h2>
     <ul>
       <li><b>Simulation agrees.</b> 200,000 simulated games played with the solver's moves averaged <b>121.81</b>, against the exact <b>121.80</b>. The prize odds matched to a tenth of a percent.</li>
@@ -187,6 +263,93 @@ footer { padding-top: 3rem; display: grid; gap: 0.6rem; font-size: 0.9rem; color
   const B = ['J', 'S', 'P', 'M', 'F'], BN = { J: 'Jumbleberry', S: 'Sugarberry', P: 'Pickleberry', M: 'Moonberry', F: 'Fly' };
   const BOX = ['Jumbleberry', 'Sugarberry', 'Pickleberry', 'Moonberry', 'Basket of 3', 'Basket of 4', 'Basket of 5', 'Mixed Basket', 'Free Roll'];
   const chip = (b) => `<i class="berry b-${b}" aria-label="${BN[b]}">${b}</i>`;
+
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const pct = (x, d = 0) => (100 * x).toFixed(d) + '%';
+  // ---------- par card (laid out like the game's scorecard)
+  const cardOrder = ['Jumbleberry', 'Sugarberry', 'Pickleberry', 'Moonberry', 'Basket of 3', 'Basket of 4', 'Basket of 5', 'Mixed Basket', 'Free Roll'];
+  const why = {
+    'Jumbleberry': 'Valued at its maximum. Never a dump box.', 'Sugarberry': 'Valued at its maximum. Never a dump box.',
+    'Pickleberry': 'Four Pickleberries (16) clears par.', 'Moonberry': 'Two Moonberries (14) clears par.',
+    'Basket of 3': 'Take a decent one early.', 'Basket of 4': 'Worth chasing from three of a kind.',
+    'Basket of 5': 'The throw-away box. Zero it when a round goes badly.', 'Mixed Basket': 'Take it when you get it.',
+    'Free Roll': 'Highest par. Spend it on a big total or to rescue a round.' };
+  const icon = { 'Jumbleberry': 'J', 'Sugarberry': 'S', 'Pickleberry': 'P', 'Moonberry': 'M' };
+  const byName = Object.fromEntries(D.boxes.map((b) => [b.box, b]));
+  $('parcard').innerHTML = cardOrder.map((n) => {
+    const b = byName[n];
+    return `<div class="cell" role="cell"><div class="bx">${icon[n] ? chip(icon[n]) : ''}${n}</div><div class="par">${b.par}</div><div class="why">${why[n]}</div></div>`;
+  }).join('');
+  const parRow = D.ladder.find((r) => r.name.startsWith('Par sheet'));
+  $('par-avg').textContent = parRow.mean.toFixed(1);
+  $('par-pct').textContent = pct(parRow.mean / D.mean_opt);
+  $('par-121').textContent = pct(parRow.p121);
+
+
+  // ---------- par-sheet examples (numbers from page_data.json, checked against the exact solver)
+  const EX_TEXT = {
+    obvious: { title: 'Four Pickleberries and a Moonberry', tag: 'clear call', when: 'Last roll',
+      lesson: 'Basket of 4 beats its par by the most (+9), so score it there. Basket of 3 and Free Roll would pay the same 23 points, but they are worth more kept open for later.' },
+    threem: { title: 'Three Moonberries: take 21, not 25', tag: 'fewer points wins', when: 'Last roll',
+      lesson: '25 in Basket of 3 sounds better than 21 in Moonberry, but par disagrees: 21 is 8 over Moonberry\'s par, 25 only 7 over Basket of 3\'s. A 21 in Moonberry is rare. Basket of 3 is easy to fill later.' },
+    chase: { title: 'Throw back three of a kind', tag: 'what to lock', when: 'First roll',
+      lesson: 'Nothing beats par from here, so chase the box that falls short by the least: Moonberry. Lock just the Moonberry and re-roll the three Jumbleberries. Three Jumbleberries only add 6 points to a basket, while every extra Moonberry adds 7.' },
+    dump: { title: 'When the round goes badly', tag: 'picking a zero', when: 'Last roll',
+      lesson: 'Every box is below par, so take the smallest loss: a zero in Basket of 5 (−6). Four points in Pickleberry costs more (−9), because Pickleberry averages over 11 points.' },
+  };
+  function renderExamples() {
+    $('par-examples').innerHTML = D.par_examples.map((ex, i) => {
+      const t = EX_TEXT[ex.id], scale = Math.max(...ex.options.map((o) => Math.abs(o.diff)), 1);
+      const rows = ex.options.slice(0, 5).map((o, j) => {
+        const w = Math.abs(o.diff) / scale * 48, pos = o.diff >= 0;
+        const sub = ex.kind === 'score' ? `${o.pts} pts − par ${o.par}` : `chase: expect ${o.expect} vs par ${o.par} · lock ${o.lock.length ? o.lock.join(' ') : 'nothing'}`;
+        const sign = o.diff > 0 ? '+' : o.diff < 0 ? '−' : '';
+        return `<div class="brow ${j === 0 ? 'win' : ''}"><div class="bname">${j === 0 ? '✓ ' : ''}${o.box}<small>${sub}</small></div>
+          <div class="btrack" aria-hidden="true"><div class="bfill ${pos ? 'pos' : 'neg'}" style="${pos ? 'left:50%' : `left:${50 - w}%`};width:${w}%"></div></div>
+          <div class="bval">${sign}${Math.abs(o.diff)}</div></div>`;
+      }).join('');
+      const used = ex.used.map((u) => `<span class="pill">${u}</span>`).join(' ');
+      const hand = `<span class="hand">${ex.hand.map(chip).join('')}</span>`;
+      return `<details class="ex"${i === 0 ? ' open' : ''}><summary>${t.title}<span class="tag">${t.tag}</span></summary>
+        <div class="ex-body">
+          <div class="ex-setup"><span>Round ${ex.round}, ${t.when.toLowerCase()}:</span>${hand}</div>
+          <div class="ex-setup"><span>Already used:</span>${used}</div>
+          <div class="barlist">${rows}</div>
+          <p class="ex-lesson">${t.lesson}</p>
+        </div></details>`;
+    }).join('');
+  }
+  renderExamples();
+
+
+  // ---------- box by box: chase rules + keep-it-open small multiples
+  const CHASE_RULE = {
+    'Jumbleberry': 'Keep every Jumbleberry, re-roll the rest.', 'Sugarberry': 'Keep every Sugarberry, re-roll the rest.',
+    'Pickleberry': 'Keep every Pickleberry, re-roll the rest.', 'Moonberry': 'Keep every Moonberry, re-roll the rest.',
+    'Basket of 3': 'Keep your biggest group (a Pickleberry pair beats a Jumble or Sugar pair) plus any Moonberry. Once you have three, re-roll the cheap leftovers.',
+    'Basket of 4': 'Keep your biggest group and nothing else.', 'Basket of 5': 'Keep your biggest group and nothing else.',
+    'Mixed Basket': 'Keep one of each berry type you have. With no Moonberry on the first roll, keep only a Pickleberry.',
+    'Free Roll': 'Keep Pickleberries and Moonberries, re-roll Jumbleberries, Sugarberries and Flies.',
+  };
+  $('chase-body').innerHTML = D.chase_table.map((r) => `<tr><td>${r.box}</td><td class="rule">${CHASE_RULE[r.box]}</td>
+    <td class="r num">${r.avg.toFixed(1)}</td><td class="r num">${pct(r.qualify, 1)}</td></tr>`).join('');
+  function drawMults() {
+    $('mults').innerHTML = D.open_value.map((r) => {
+      const W = 160, H = 56, P = 4, ys = (v) => H - P - v / 22 * (H - 2 * P), xs = (i) => P + i / 8 * (W - 2 * P);
+      const d = r.value.map((v, i) => `${i ? 'L' : 'M'}${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join('');
+      const area = d + `L${xs(8)},${H - P}L${xs(0)},${H - P}Z`;
+      return `<div class="mult ${r.box === 'Basket of 5' ? 'dump' : ''}" role="listitem" aria-label="${r.box}: worth ${r.value[0].toFixed(1)} points if open in round 1, ${r.value[8].toFixed(1)} if still open in round 9">
+        <b>${r.box}</b><span class="rng">${r.value[0].toFixed(1)} → ${r.value[8].toFixed(1)}</span>
+        <svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="${P}" x2="${W - P}" y1="${H - P}" y2="${H - P}" stroke="${css('--line')}"/>
+        <path d="${area}" fill="${css('--accent')}" fill-opacity=".12"/><path d="${d}" fill="none" stroke="${css('--accent')}" stroke-width="2"/>
+        <circle cx="${xs(8)}" cy="${ys(r.value[8])}" r="3" fill="${css('--accent')}"/></svg></div>`;
+    }).join('');
+  }
+
+  drawMults();
+  window.addEventListener('resize', drawMults);
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', drawMults);
+  new MutationObserver(drawMults).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   $('c-sit').textContent = D.counts.situations.toLocaleString();
   $('v0').textContent = D.mean_opt.toFixed(2);

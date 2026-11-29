@@ -23,10 +23,10 @@ Everything in `site/dist/` runs in the browser with no server. It is published t
 
 | Page | What it is |
 |---|---|
-| `index.html` | **Jumbleberry Fields, Solved**: the report, with charts, the par sheet, worked examples, and the helper and practice game embedded |
+| `index.html` | **Jumbleberry Fields, Solved**: the report, with charts and the helper and practice game embedded |
 | `helper.html` | **Helper** for real games: tap in your berries, snap a photo of the game screen, or point your phone's live camera at it, and it tells you which jars to lock or which box to fill, with live odds of 121+ and 141+ |
 | `play.html` | **Bramble Dice**: an original practice game with the same odds and scoring math, a coach, a trainer mode, an end-of-game review and an optional shared leaderboard |
-| `method.html` | **How I solved it**, step by step, with a live "ask the solver" panel |
+| `method.html` | **How I solved it**, step by step, with a live "ask the solver" panel, the par sheet with worked examples, and box-by-box charts |
 | `cheatsheet.html` / `.png` | **One-page cheat sheet**, printable or as an image |
 
 See [`site/README.md`](site/README.md) for hosting, embedding the game or helper in your own page, and setting up the leaderboard.

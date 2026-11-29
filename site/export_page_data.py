@@ -38,7 +38,7 @@ claude_stats = {'n': len(c_tot), 'mean': r4(c_tot.mean()), 'lo': r4(c_tot.mean()
 
 # Most Moonberries over time: prize = 1 at 121+, 2 at 141+
 ps = PrizeSolver({121: 1, 141: 1}, ev)
-moon_sim = simulate(ps.policy(), 200_000, seed=7).total
+moon_res = simulate(ps.policy(), 200_000, seed=7, solver=ev); moon_sim = moon_res.total
 moon_rows = []
 def moon_row(name, t, recommended=False):
     return {'name': name, 'per_game': r4((t >= 121).mean() + (t >= 141).mean()), 'p121': r4((t >= 121).mean()),
@@ -92,6 +92,8 @@ for k, r in sims.items():
     t = r.total
     ladder.append({'name': names[k], 'mean': r4(t.mean()), 'p121': r4((t >= 121).mean()), 'p141': r4((t >= 141).mean()),
                    'lost': r4(r.regret.mean()), 'games': len(t), 'group': 'solver' if k.startswith('Optimal') else 'sim'})
+ladder.append({'name': 'Perfect play for most Moonberries', 'mean': r4(moon_sim.mean()), 'p121': r4((moon_sim >= 121).mean()),
+               'p141': r4((moon_sim >= 141).mean()), 'lost': r4(moon_res.regret.mean()), 'games': len(moon_sim), 'group': 'solver'})
 ladder.append({'name': "A real player's 21 games", 'mean': r4(ht.mean()), 'p121': r4((ht >= 121).mean()),
                'p141': r4((ht >= 141).mean()), 'lost': None, 'games': 21, 'group': 'real'})
 ladder.append({'name': f'Claude Opus 5.5, {len(c_tot)} games', 'mean': r4(c_tot.mean()), 'p121': r4((c_tot >= 121).mean()),
