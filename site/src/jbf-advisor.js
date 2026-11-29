@@ -158,6 +158,7 @@
     seenN: Array(9).fill(0), seenAt: Array(9).fill(0), cardOk: 0.5,   // how often and since when it has shown it filled; how well the camera reads filled boxes
     litSince: Array(9).fill(0),                // per box: since when the scorecard has shown it with points (0 = not)
     greySince: 0,                              // since when ROLL has looked greyed out (0 = not); it also greys while the dice spin
+    jarsKey: '', jarsSince: 0,                 // the berries last read steadily, and since when (a roll's spin ends there)
     handCtr: null,                             // the x-sign's rolls left, last seen with this hand (before any click)
     handSc: null,                              // the game's SCORE as first read with this hand: SCORE jumps are measured from it
     scKnown: null,                             // the last firm SCORE read, whenever that was
@@ -542,6 +543,8 @@
         const oneOff = !!(J && ref && J.filter((j, i) => j !== ref[i]).length === 1);
         if (L.keyN === (oneOff ? 6 : 2)) {
           L.st = { status: r.status, jars: r.status === 'ok' ? r.jars.map((x) => 'JSPMF'.indexOf(x)) : null, locked: r.locked.slice(), at: now };
+          const jk = r.status === 'ok' ? r.jars.join('') : '';
+          if (jk !== L.jarsKey) { L.jarsKey = jk; L.jarsSince = now; }
           this.liveStep(now);
         } else if (L.keyN > (oneOff ? 6 : 2) && L.st) L.st.at = now;
       }
@@ -741,6 +744,15 @@
     liveWatch(now) {
       const L = this.L, st = L.st, B = L.B, s = this.s;
       if (!st || L.startup) return;
+      // a new game's board, jars still empty: liveStep only looks when the jars change, which may be before the
+      // scorecard has been read clearly, and the jars then stay empty until the first roll. So keep looking:
+      // after a game ended, an empty board with a blank scorecard is the next game; mid-game, it also takes a
+      // SCORE that has read 0 for a second (a game left unfinished)
+      if (st.status === 'empty' && this.mask !== 0 && B && B.cells.filter((c) => c === false).length >= 8 && !B.cells.includes(true)
+        && (this.mask === 511 || (this.score > 0 && this.liveScoreFirm() === 0))) {
+        this.liveNewGame(now);
+        return;
+      }
       if (L.adoptPending && B) this.liveAdopt(now);
       if (L.prov.length && B) {
         const gone = L.prov.filter((c) => B.cells[c] === false);   // it was only the mouse hovering over it
@@ -781,8 +793,10 @@
       }
       if (!same(st.jars, s.jars)) return;             // a new roll is being read; liveStep deals with it
       if (this.liveMissed(now)) return;
-      // ROLL greyed out for a while (not just while the dice spin), and the sign not showing rolls left: no rolls left
-      const greyed = B.roll === false && !!L.greySince && now - L.greySince >= 1500 && (B.ctr === null || B.ctr === 0);
+      // ROLL greyed out for a while, and the sign not showing rolls left: no rolls left. ROLL also greys while the
+      // dice spin, so the time only counts from when these berries settled (counting the spin, a phone held upright
+      // with the sign cut off once took the first roll of a game for the last)
+      const greyed = B.roll === false && !!L.greySince && now - Math.max(L.greySince, L.jarsSince) >= 1500 && (B.ctr === null || B.ctr === 0);
       if (greyed && (s.roll === 3 || B.ctr === 0)) L.rollOff = true;
       if (st.locked.some(Boolean)) L.lockSeen = true;
       const adv = this.advice();
