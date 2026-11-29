@@ -35,7 +35,7 @@ details { border-top:1px solid var(--line); padding-top:.8rem; color:var(--ink2)
 summary { cursor:pointer; font-weight:700; color:var(--ink); }
 details ol { padding-left:1.2rem; display:grid; gap:.35rem; }
 :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
-/* Camera start card: shown when the page is opened from the QR code (helper.html#live) */
+/* Camera start card: shown on phones, and on computers opened from the QR code (helper.html#live) */
 .start { background:var(--card); border:1.5px solid var(--accent); border-radius:16px; padding:16px; display:grid; gap:10px; }
 .start[hidden] { display:none; }
 .start h2 { margin:0; font-family:var(--font-display); font-weight:600; font-size:1.3rem; }
@@ -105,11 +105,13 @@ details ol { padding-left:1.2rem; display:grid; gap:.35rem; }
     });
     sync(); new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   })();
-  // Opened from the QR code (helper.html#live): show the camera start card, one tap from the camera
+  // On a phone (or opened from the QR code, helper.html#live): show the camera start card, one tap from the camera
   (function () {
     const card = document.getElementById('start');
     const show = () => {
-      if (!/^#live\b/.test(location.hash)) return;
+      // phones always get it (same test as phone-link.js); computers only from the QR code (#live)
+      const phone = !(matchMedia('(hover: hover) and (pointer: fine)').matches && innerWidth >= 700);
+      if (!phone && !/^#live\b/.test(location.hash)) return;
       card.hidden = false;
       const btn = card.querySelector('.go'), msg = card.querySelector('.msg'), adv = document.querySelector('jbf-advisor');
       const GOAL = { moon: 'the most Moonberries over time', t121: '1 Moonberry (121+)', t141: '2 Moonberries (141+)', avg: 'the highest score' };
