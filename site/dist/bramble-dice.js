@@ -56,6 +56,10 @@
   .meta { display:flex; gap:14px; flex-wrap:wrap; color:var(--ink2); font-size:.95rem; }
   .meta b { color:var(--ink); font-variant-numeric:tabular-nums; }
   .stars { color:var(--muted); font-size:.85rem; }
+  .meta.game { align-items:center; }
+  .chip { display:inline-flex; align-items:baseline; gap:6px; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:3px 12px; }
+  .chip small { font-size:.7rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:700; }
+  .chip b { font-size:1.35rem; font-weight:800; } .chip i { font-style:normal; color:var(--muted); font-size:.9rem; }
   .table { margin-top:14px; display:grid; gap:14px; }
   .dice { display:flex; gap:clamp(6px,2vw,12px); justify-content:center; flex-wrap:nowrap; }
   .die { width:clamp(52px,15cqi,84px); aspect-ratio:1; border-radius:22%; border:2px solid var(--line); background:var(--card);
@@ -88,8 +92,11 @@
   .box .n { font-weight:700; display:flex; align-items:center; gap:6px; } .box .r { grid-column:1; font-size:.78rem; color:var(--muted); }
   .box .n i { width:10px; height:10px; border-radius:50%; display:inline-block; }
   .box .v { grid-row:1 / span 2; grid-column:2; font-size:1.15rem; font-weight:800; font-variant-numeric:tabular-nums; }
-  .box.preview .v { color:var(--accent); } .box.preview.zero .v { color:var(--muted); }
-  .box.filled { cursor:default; background:transparent; } .box.filled .v { color:var(--ink); }
+  .box.preview .v { color:var(--accent); } .box.preview .v::before { content:"+"; } .box.preview.zero .v { color:var(--muted); }
+  .box.filled { cursor:default; background:transparent; border-style:dashed; }
+  .box.filled .n, .box.filled .r { opacity:.5; }
+  .box.filled .n::after { content:"✓"; font-size:.8rem; color:var(--muted); }
+  .box.filled .v { color:var(--ink); background:var(--line); border-radius:8px; padding:2px 10px; min-width:2.6em; text-align:center; font-size:1.05rem; }
   .box.coach { border-color:var(--coach); box-shadow:0 0 0 2px var(--coach); }
   .box:disabled { cursor:default; }
   .foot { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:center; font-size:.88rem; color:var(--ink2); }
@@ -383,7 +390,7 @@
       this.root.innerHTML = `<style>${CSS}</style>
         <div class="top">
           <div class="title">Bramble Dice ${this.modeTabs()}</div>
-          <div class="meta"><span>Round <b>${Math.min(g.round, 9)}</b>/9</span><span>Score <b>${g.score}</b></span><span class="stars">★ at ${STAR1} · ★★ at ${STAR2}</span></div>
+          <div class="meta game"><span class="chip"><small>Round</small><b>${Math.min(g.round, 9)}</b><i>/ 9</i></span><span class="chip"><small>Score</small><b>${g.score}</b></span><span class="stars">★ at ${STAR1} · ★★ at ${STAR2}</span></div>
         </div>
         <div class="table">
           ${g.over ? this.endPanel() : `
