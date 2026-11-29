@@ -72,6 +72,31 @@ DOC = """<!doctype html>
 </html>
 """
 
+# Site-wide navigation bar, website pages only. Neutral colors so it suits every page's palette.
+NAV_PAGES = [('index.html', 'Home'), ('method.html', 'How it&#39;s solved'), ('helper.html', 'Helper'),
+             ('play.html', 'Bramble Dice'), ('cheatsheet.html', 'Cheat sheet')]
+NAV_CSS = """<style>
+.sitenav { font: 600 0.92rem/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.sitenav ul { list-style: none; margin: 0 auto; padding: 0; max-width: 58rem; display: flex; gap: 0.2rem; overflow-x: auto; scrollbar-width: none; }
+.sitenav ul::-webkit-scrollbar { display: none; }
+.sitenav a { display: block; padding: 0.75rem 0.65rem 0.65rem; color: inherit; text-decoration: none; white-space: nowrap; opacity: 0.7;
+  border-bottom: 2.5px solid transparent; }
+.sitenav a:hover { opacity: 1; }
+.sitenav a[aria-current="page"] { opacity: 1; border-bottom-color: currentColor; }
+.sitenav li:first-child a { padding-left: 0; }
+@media (max-width: 30rem) { .sitenav { font-size: 0.84rem; } .sitenav a { padding-inline: 0.45rem; } }
+@media print { .sitenav { display: none; } }
+</style>"""
+
+
+def nav_html(name):
+    cur = ' aria-current="page"'
+    items = ''.join(f'<li><a href="{href}"{cur if href == name else ""}>{label}</a></li>' for href, label in NAV_PAGES)
+    # the cheat sheet's PNG export (?png=1) is the sheet alone
+    hide = '<script>if (/[?&]png=1/.test(location.search)) document.currentScript.previousElementSibling.remove();</script>' if name == 'cheatsheet.html' else ''
+    return f'<nav class="sitenav" aria-label="Site">\n<ul>{items}</ul>\n</nav>{hide}\n'
+
 
 def render(page_src: str, target: str, name: str = '') -> str:
     html = open(os.path.join(SRC, page_src), encoding='utf-8').read()
@@ -95,7 +120,8 @@ def render(page_src: str, target: str, name: str = '') -> str:
     title = re.search(r'<title>(.*?)</title>', head).group(1)
     url = SITE_URL + ('' if name == 'index.html' else name)
     head = head.replace('</title>\n', '</title>\n' + SHARE.format(desc=DESCRIPTIONS[name], title=title, url=url, site=SITE_URL) + '\n', 1)
-    return DOC.format(head=head.strip(), body=body.strip())
+    head = head.strip() + '\n' + NAV_CSS
+    return DOC.format(head=head, body=nav_html(name) + body.strip())
 
 
 def main():

@@ -198,6 +198,9 @@
         await call(`${root}/${coll}?${key}`, { fields: { ...f, v: { integerValue: '1' } } });
         return false;
       },
+      // every finished coach-off game, anonymously (score and points given away only), for the site-wide average
+      play: (e) => call(`${root}/${cfg.plays || 'plays'}?${key}`, { fields: { score: { integerValue: String(e.score) },
+        lost: { doubleValue: e.lost }, ts: { timestampValue: new Date().toISOString() }, v: { integerValue: '1' } } }).catch(() => {}),
       top: async (field, dir, n = 15) => {
         const rows = await call(`${root}:runQuery?${key}`, { structuredQuery: {
           from: [{ collectionId: coll }], orderBy: [{ field: { fieldPath: field }, direction: dir }], limit: n } });
@@ -215,6 +218,7 @@
       this.coachOn = false;
       this.coachGoal = 'avg';
       this.lb = leaderboard();
+      this.posted = new Set();   // games already counted in the site-wide average (undo can finish a game twice)
       this.board = { open: false, tab: 'score', rows: null, err: null, loading: false };
       this.mode = 'play';
       this.newGame();
@@ -223,7 +227,7 @@
 
     newGame() {
       this.g = { round: 1, roll: 0, dice: [null, null, null, null, null], held: [false, false, false, false, false],
-        boxes: Array(9).fill(null), score: 0, decisions: [], undo: null, over: false, review: null, submitted: null, log: '' };
+        boxes: Array(9).fill(null), score: 0, gid: Math.random().toString(36).slice(2), decisions: [], undo: null, over: false, review: null, submitted: null, log: '' };
       this.rolling = [];
     }
     get mask() { return this.g.boxes.reduce((m, v, i) => (v === null ? m : m | (1 << i)), 0); }
@@ -289,6 +293,7 @@
       stats.games.push({ s: g.score, l: Math.round(lost * 10) / 10, c: coached > 0 ? 1 : 0, t: Date.now() });
       stats.games = stats.games.slice(-500);
       save(stats);
+      if (this.lb && coached === 0 && !this.posted.has(g.gid)) { this.posted.add(g.gid); this.lb.play({ score: g.score, lost: Math.round(lost * 100) / 100 }); }
     }
 
     // ---- leaderboard

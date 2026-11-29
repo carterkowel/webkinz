@@ -82,6 +82,8 @@ It reads the public board and changes nothing. "moves: ok" means the saved moves
 
 Claim codes need the rules in `firestore.rules` from November 2026 or later: paste them into the console and **Publish** before deploying the page (the page falls back to entries without codes until then).
 
+**Site-wide Bramble Dice average.** Every game finished with the coach off is also sent, anonymously (score and points given away only, no name), to a second collection, `plays`. The report's strategy chart shows their live average as a red "Bramble Dice players" row. Until `plays` has 10 games (or before the rules allowing it are published) the row uses the leaderboard instead, which leans high because players post their good games. The `notice` in `leaderboard-config.js` also shows above the game on the report page; set it to `''` when the contest ends.
+
 **Moderation and honesty.** Because the game runs in the browser, a determined person could post a fake score. The rules block impossible values, but they can't prove a game was really played. To remove an entry, go to Firebase console → Firestore Database → `scores` → the entry → **Delete document**.
 
 The artifact preview copies (`artifact/`) leave the leaderboard out, because published Claude artifacts can't reach outside servers.
@@ -102,7 +104,7 @@ Edit the pages in `src/`. `report.html` gets its numbers from `page_data.json` a
 node site/test_engine.js       # the browser solver matches the Python one
 node site/test_replay.js       # real games, replayed through the live camera helper
 node site/test_live.js         # simulated games through the live camera helper, with misreads
-node site/test_claims.js       # leaderboard entries: claim codes and saved moves check out
+node site/test_claims.js       # leaderboard entries: claim codes and saved moves check out; anonymous plays counted once
 ```
 
 `test_replay.js` replays real games recorded with the live camera (sideways and upright): `test_data/*.jsonl.gz` holds what `jbf-camera.js` read from each frame, 6 a second (numbers only, no pictures). It works out what the game showed from the whole recording at once and checks that the helper, which only sees each frame as it comes, kept up: its scorecard wrong under 3% of the time, never for 3 seconds or more, and no box missed. Then two moments that once went wrong on a phone: the first roll of a game held upright with the x3 sign cut off (ROLL greys while the dice spin; it must not be taken for the last roll), and three games played back to back (each new game must be picked up within 5 seconds of its board appearing, even if the scorecard is unclear at first, not only at the first roll). Add `v` to print each game's timeline; `ADVISOR=path` tests another copy of `jbf-advisor.js`. Run it after any change to the live camera logic.

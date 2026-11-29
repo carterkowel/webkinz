@@ -11,10 +11,11 @@ globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) =>
 globalThis.window = globalThis;
 globalThis.BerryEngine = require(path.join(__dirname, 'src', 'jbf-engine.js'));
 globalThis.BRAMBLE_LEADERBOARD = { projectId: 'test', apiKey: 'test' };
-let sent = [], reject2 = false;
+let sent = [], plays = [], reject2 = false;
 globalThis.fetch = async (url, o) => {
   const body = JSON.parse(o.body);
   if (url.includes(':runQuery')) return { ok: true, json: async () => [] };
+  if (url.includes('/plays?')) { plays.push(body.fields); return { ok: true, json: async () => ({}) }; }
   if (reject2 && body.fields.v.integerValue === '2') return { ok: false, status: 403 };
   sent.push(body.fields); return { ok: true, json: async () => ({}) };
 };
@@ -56,6 +57,11 @@ const ok = (c, m) => { if (!c) { fails++; console.log('FAIL ' + m); } };
     ok(checkMoves({ ...e, log: e.log.replace(/:(\d)$/, (m, d) => ':' + ((+d + 1) % 9)) }) !== null, 'edited box caught');
   }
   ok(JSON.parse(store['bramble-dice-claims-v1']).length === 29, 'codes saved on the device');
+  // every finished coach-off game is counted once, anonymously; a coached game isn't
+  ok(plays.length === 30 && plays.every((p) => Object.keys(p).sort().join() === 'lost,score,ts,v'), `anonymous plays: ${plays.length}`);
+  const c = new BD(); c.coachOn = true;
+  while (!c.g.over) { c.doRoll(); c.scoreBox(c.g.boxes.findIndex((v) => v === null)); }
+  ok(plays.length === 30, 'coached game not counted');
   console.log(fails ? `${fails} failed` : 'claim codes and move checks ok');
   if (fails) process.exit(1);
 })();

@@ -36,8 +36,24 @@ summary { cursor:pointer; font-weight:700; color:var(--ink); }
 details ul { padding-left:1.2rem; display:grid; gap:.3rem; }
 :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
 </style>
+<style>
+.sitenav { font: 600 0.92rem/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.sitenav ul { list-style: none; margin: 0 auto; padding: 0; max-width: 58rem; display: flex; gap: 0.2rem; overflow-x: auto; scrollbar-width: none; }
+.sitenav ul::-webkit-scrollbar { display: none; }
+.sitenav a { display: block; padding: 0.75rem 0.65rem 0.65rem; color: inherit; text-decoration: none; white-space: nowrap; opacity: 0.7;
+  border-bottom: 2.5px solid transparent; }
+.sitenav a:hover { opacity: 1; }
+.sitenav a[aria-current="page"] { opacity: 1; border-bottom-color: currentColor; }
+.sitenav li:first-child a { padding-left: 0; }
+@media (max-width: 30rem) { .sitenav { font-size: 0.84rem; } .sitenav a { padding-inline: 0.45rem; } }
+@media print { .sitenav { display: none; } }
+</style>
 </head>
 <body>
+<nav class="sitenav" aria-label="Site">
+<ul><li><a href="index.html">Home</a></li><li><a href="method.html">How it&#39;s solved</a></li><li><a href="helper.html">Helper</a></li><li><a href="play.html" aria-current="page">Bramble Dice</a></li><li><a href="cheatsheet.html">Cheat sheet</a></li></ul>
+</nav>
 <main class="wrap">
   <h1>Bramble <span>Dice</span></h1>
   <p>Roll five dice up to three times a round, hold the ones you want, and fill all nine boxes. Score 121 for a star, 141 for two. Turn on the coach to see the mathematically best move, and check your review after each game.</p>
@@ -50,7 +66,7 @@ details ul { padding-left:1.2rem; display:grid; gap:.3rem; }
       <li>Fruit boxes score that fruit only. Three/Four/Five alike need that many matching dice (Beetles count as a match) and score the total of all dice. Medley needs one of each fruit. Free pick always scores the total.</li>
       <li>Every box is used once; a box can take a zero. Nine rounds, then your game is reviewed against perfect play.</li>
       <li><b>Trainer</b> mode (top of the game) quizzes you on real situations from perfectly played games and shows what each choice costs.</li>
-      <li>Your stats stay on this device. Finish a game with the coach off to add it to the shared leaderboard: Top scores, or Sharpest games for the fewest points given away.</li>
+      <li>Your stats stay on this device. Each game you finish with the coach off is counted, anonymously (just the score), in the site-wide Bramble Dice average. Finish a game with the coach off to add it to the shared leaderboard: Top scores, or Sharpest games for the fewest points given away.</li>
     </ul>
   </details>
 </main>

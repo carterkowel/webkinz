@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Bramble Dice leaderboard. Paste into Firebase console > Firestore Database > Rules > Publish.
+// Bramble Dice leaderboard and anonymous play counts. Paste into Firebase console > Firestore Database > Rules > Publish.
 // Anyone can read the board and add one well-formed entry; nobody can edit or delete
 // entries from the page (remove bad ones yourself in the Firebase console).
 // v2 entries (current page) also carry a claim-code hash and the game's moves; v1 entries
@@ -38,6 +38,21 @@ service cloud.firestore {
         && d.v == 2
         && d.claim is string && d.claim.matches('^[0-9a-f]{24}$')
         && d.log is string && d.log.size() <= 400 && d.log.matches('^[0-8/:,]+$');
+    }
+
+    // every finished coach-off game, anonymous: just the score and points given away, for the
+    // site-wide average on the report's strategy chart
+    match /plays/{play} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['score', 'lost', 'ts', 'v'])
+        && request.resource.data.keys().hasAll(['score', 'lost', 'ts', 'v'])
+        && request.resource.data.v == 1
+        && request.resource.data.score is int && request.resource.data.score >= 0 && request.resource.data.score <= 237
+        && request.resource.data.lost is number && request.resource.data.lost >= 0 && request.resource.data.lost <= 150
+        && request.resource.data.ts is timestamp
+        && request.resource.data.ts > request.time - duration.value(24, 'h')
+        && request.resource.data.ts < request.time + duration.value(24, 'h');
+      allow update, delete: if false;
     }
 
     // everything else is closed

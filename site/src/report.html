@@ -118,7 +118,11 @@ figcaption { font-size: 0.9rem; color: var(--ink-2); }
 
 .tool { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 0.6rem; }
 .cta { display: inline-block; background: var(--accent); color: var(--surface); text-decoration: none; font-weight: 800; padding: 0.6rem 1.1rem; border-radius: 12px; justify-self: start; }
+/* phone-only: computers get the QR card instead (same test as phone-link.js) */
+.phone-cta { display: none; font-size: 1.1rem; padding: 0.8rem 1.3rem; justify-self: stretch; text-align: center; }
+@media not all and (hover: hover) and (pointer: fine) and (min-width: 700px) { .phone-cta { display: block; } }
 .map { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 0.92rem; color: var(--ink-2); }
+.contest { background: var(--accent-soft); border-radius: 12px; padding: 0.7rem 1rem; font-weight: 800; width: 100%; }
 .recommend { font-weight: 800; color: var(--accent); }
 
 /* opening table */
@@ -163,6 +167,7 @@ footer { padding-top: 3rem; display: grid; gap: 0.6rem; font-size: 0.9rem; color
       <div class="stat"><b id="h-141">11%</b><span>best possible chance of 141+ (two Moonberries)</span></div>
       <div class="stat"><b id="h-moon">0.67</b><span>Moonberries a game playing for the most Moonberries</span></div>
     </div>
+    <a class="cta phone-cta" href="{{HELPER_URL}}#live">Open the live helper</a>
     <phone-link href="{{HELPER_URL}}#live" label="Playing right now? Scan to use your phone as a live guide" note="Point your phone's camera at the code, then point the phone at your game. It shows which jars to lock and which box to click. No app or sign-in needed."></phone-link>
   </header>
 
@@ -197,7 +202,7 @@ footer { padding-top: 3rem; display: grid; gap: 0.6rem; font-size: 0.9rem; color
       <div class="ladder" id="ladder" role="list"></div>
       <div class="ldetail" id="ladder-detail" aria-live="polite">Hover or tap a row for its prize odds.</div>
     </figure>
-    <p>Random locking scores no better than never re-rolling at all. Locking the biggest matching group, the usual Yahtzee instinct, only reaches 79. The jump from about 109 to about 120 comes from <b>which box</b> each hand gets scored in. The par sheet, nine numbers that tell you what each box is worth, gets you that far; it's explained in <a href="{{METHOD_URL}}#par">how I solved the game</a>.</p>
+    <p>Never re-rolling scores just 63, and re-rolling with random locks does no better. Locking the biggest matching group, the usual Yahtzee instinct, only reaches 79. The jump from about 109 to about 120 comes from <b>which box</b> each hand gets scored in. The par sheet, nine numbers that tell you what each box is worth, gets you that far; it's explained in <a href="{{METHOD_URL}}#par">how I solved the game</a>.</p>
   </section>
 
   <section class="wide" id="habits">
@@ -295,6 +300,7 @@ footer { padding-top: 3rem; display: grid; gap: 0.6rem; font-size: 0.9rem; color
       <p>Bramble Dice is my own berry dice game with the same odds and scoring math, so the skills carry over. Play as many games as you like. Turn on the coach to see the best move, read the review at the end to see how many points your choices cost, and switch to <b>Trainer</b> to drill tricky situations one at a time.</p>
       <div class="map"><span>How the fruit line up (same colors, same odds):</span><span><b style="color:var(--jumble)">●</b> Redcurrant ↔ Jumbleberry</span><span><b style="color:var(--sugar)">●</b> Cloudberry ↔ Sugarberry</span><span><b style="color:var(--pickle)">●</b> Gooseberry ↔ Pickleberry</span><span><b style="color:var(--moon)">●</b> Mulberry ↔ Moonberry</span><span><b style="color:var(--fly)">●</b> Beetle ↔ Fly</span></div>
     </div>
+    <p class="contest col" id="contest" hidden></p>
     <bramble-dice></bramble-dice>
     <div class="col" style="margin-inline:auto;width:100%"><a class="cta" href="{{PLAY_URL}}">Play full screen</a></div>
   </section>
@@ -323,7 +329,7 @@ footer { padding-top: 3rem; display: grid; gap: 0.6rem; font-size: 0.9rem; color
   <footer class="col">
     <p><a href="{{METHOD_URL}}"><b>How I solved the game →</b></a> · <a href="{{CHEAT_URL}}"><b>One-page cheat sheet →</b></a></p>
     <p><b>How this was worked out.</b> Each jar is treated as a 10-sided die: 3 Jumbleberry faces, 3 Sugarberry, 2 Pickleberry, 1 Moonberry, 1 Fly, as documented on the <a href="https://webkinzguide.com/wiki/Jumbleberry_Fields" target="_blank" rel="noopener">Webkinz Guide wiki</a>. Prize lines (121 and 141) come from the same page. The game has only 512 scorecard states and 126 distinct hands, so dynamic programming finds the exact best move everywhere. Strategy results come from 200,000 simulated games each.</p>
-    <p>The helper and Bramble Dice run entirely in your browser: the same exact solver is built into the page, and your stats never leave your device.</p>
+    <p><b>Privacy.</b> The helper and Bramble Dice run in your browser, with the exact solver built into the page. The helper's camera video is read on your phone and is never recorded, uploaded or stored. Bramble Dice keeps your stats on your device; the only thing it sends is the final score of each game you finish with the coach off (no name, nothing else), for the Bramble Dice average on the strategy chart. Your name goes on the leaderboard only if you add it.</p>
     <p class="note">A fan-made analysis. Not affiliated with or endorsed by Webkinz or Ganz. Bramble Dice is an original game.</p>
   </footer>
 </div>
@@ -444,8 +450,9 @@ footer { padding-top: 3rem; display: grid; gap: 0.6rem; font-size: 0.9rem; color
 
   // ---------- 2. ladder
   const groupColor = { sim: '--s-sim', real: '--s-real', solver: '--s-perfect' };
+  let liveRows = [];
   function drawLadder() {
-    const rows = [...D.ladder].sort((a, b) => b.mean - a.mean).map((r) => ({ ...r, name: r.name.replace(' (this guide)', '') }));
+    const rows = [...D.ladder.filter((r) => r.name !== 'Random locks, biggest box'), ...liveRows].sort((a, b) => b.mean - a.mean).map((r) => ({ ...r, name: r.name.replace(' (this guide)', '') }));
     const max = 140, ref = $('ladder-ref');
     ref.innerHTML = `<div class="lref-label" style="left:${121 / max * 100}%">121</div>`;
     const host = $('ladder'); host.innerHTML = '';
@@ -454,6 +461,7 @@ footer { padding-top: 3rem; display: grid; gap: 0.6rem; font-size: 0.9rem; color
       const detail = `<b>${r.name}</b>: average ${r.mean.toFixed(1)} · reaches 121 in ${pct(r.p121)} · 141 in ${pct(r.p141)}` +
         (r.lost == null ? '' : ` · gives up ${r.lost.toFixed(1)} points a game vs perfect`) +
         (r.games < 100 ? ` · only ${r.games} games, so luck plays a big part` : '') +
+        (r.live ? ' · ' + r.live : '') +
         (/most Moonberries/.test(r.name) ? ` · ${D.moon_per_game.toFixed(2)} Moonberries a game, the most of any strategy` : '');
       row.setAttribute('aria-label', detail.replace(/<[^>]+>/g, ''));
       const w = r.mean / max * 100;
@@ -465,6 +473,44 @@ footer { padding-top: 3rem; display: grid; gap: 0.6rem; font-size: 0.9rem; color
       host.appendChild(row);
     });
   }
+
+
+  // ---------- live: Bramble Dice leaderboard average, as a real-player row on the ladder
+  // Firestore count/average queries over the leaderboard (coach-off games players chose to post).
+  async function loadBramble() {
+    const cfg = window.BRAMBLE_LEADERBOARD;
+    if (!cfg || !cfg.projectId || !cfg.apiKey || !window.fetch) return;
+    const url = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents:runAggregationQuery?key=${encodeURIComponent(cfg.apiKey)}`;
+    const agg = async (coll, aggs, min) => {
+      const sq = { from: [{ collectionId: coll }] };
+      if (min) sq.where = { fieldFilter: { field: { fieldPath: 'score' }, op: 'GREATER_THAN_OR_EQUAL', value: { integerValue: String(min) } } };
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredAggregationQuery: { structuredQuery: sq, aggregations: aggs } }) });
+      if (!r.ok) throw new Error(r.status);
+      const f = (await r.json())[0].result.aggregateFields, v = (x) => (x ? Number(x.integerValue ?? x.doubleValue ?? NaN) : NaN);
+      return Object.fromEntries(Object.entries(f).map(([k, x]) => [k, v(x)]));
+    };
+    const count = { alias: 'n', count: {} };
+    const stats = async (coll) => {
+      const [a, b, c, d] = await Promise.all([agg(coll, [count, { alias: 'm', avg: { field: { fieldPath: 'score' } } }]),
+        agg(coll, [{ alias: 'l', avg: { field: { fieldPath: 'lost' } } }]), agg(coll, [count], 121), agg(coll, [count], 141)]);
+      return a.n > 0 ? { n: a.n, mean: a.m, p121: c.n / a.n, p141: d.n / a.n, lost: Number.isFinite(b.l) ? b.l : null } : null;
+    };
+    // Every finished coach-off game (anonymous) once there are enough of them; until then, the leaderboard,
+    // which only has the games players chose to post.
+    let st = null, all = true;
+    try { st = await stats(cfg.plays || 'plays'); } catch (e) { /* not set up yet */ }
+    if (!st || st.n < 10) { try { st = await stats(cfg.collection || 'scores'); all = false; } catch (e) { return; } }
+    if (!st) return;
+    liveRows = [{ name: `Bramble Dice players, ${st.n.toLocaleString()} game${st.n === 1 ? '' : 's'}`, mean: st.mean, p121: st.p121, p141: st.p141,
+      lost: st.lost, games: st.n, group: 'real',
+      live: all ? 'live: every Bramble Dice game finished with the coach off' : 'live from the leaderboard: coach-off games players chose to post, so it leans toward good games' }];
+    drawLadder();
+  }
+  window.addEventListener('load', () => {
+    const n = window.BRAMBLE_LEADERBOARD && window.BRAMBLE_LEADERBOARD.notice;
+    if (n) { $('contest').textContent = n; $('contest').hidden = false; }
+  });
+  window.addEventListener('load', loadBramble);
 
   // ---------- 4. opening moves
   $('open-body').innerHTML = D.opening.map((o) => `<tr><td><span class="hand">${o.roll.map(chip).join('')}</span></td>` +
