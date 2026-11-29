@@ -558,11 +558,59 @@
     };
   }
 
+  // What a jar's face looks like: light cyan. A wide version finds the faces through a colour cast.
+  const FACE_STD = { h0: 172, h1: 208, smax: 0.55, dv: 0 }, FACE_WIDE = { h0: 165, h1: 240, smax: 0.78, dv: 0.07 };
+  let FACE = FACE_STD;
+  const FACE_RGB = [133, 210, 224];     // a jar face's average colour on a normal camera
+
+  // ---- a colour cast -------------------------------------------------------------------------------
+  // Some cameras and screens tint everything (blue-purple, say), so the faces aren't the cyan we look
+  // for. Then find the jar row with a looser colour test, measure the faces' colour, and correct the
+  // whole picture so they come out their usual colour. The correction is kept for the next frames.
+  let cast = null;
+  function tinted(px, g) {
+    const d = new Uint8ClampedArray(px.data.length), s = px.data;
+    for (let i = 0; i < s.length; i += 4) { d[i] = s[i] * g[0]; d[i + 1] = s[i + 1] * g[1]; d[i + 2] = s[i + 2] * g[2]; d[i + 3] = 255; }
+    return { ...px, data: d };
+  }
+  function findCast(px) {
+    FACE = FACE_WIDE;
+    let r; try { r = analyse(px); } finally { FACE = FACE_STD; }
+    if (r.status === 'nojars' || !r.boxes) return null;
+    // the face pixels: blue-ish, fairly bright; of those, the brighter half (blur mixes the edges with the jar)
+    const { data, w, h } = px, pix = [];
+    for (const b of r.boxes) {
+      for (let y = Math.floor(b.y * h); y < (b.y + b.h) * h; y++) {
+        for (let x = Math.floor(b.x * w); x < (b.x + b.w) * w; x++) {
+          const i = 4 * (y * w + x), R = data[i], G = data[i + 1], B = data[i + 2], mx = Math.max(R, G, B), mn = Math.min(R, G, B);
+          if (mx > 140 && (mx - mn) / mx > 0.15 && B >= R && G >= R) pix.push([R, G, B, mx]);
+        }
+      }
+    }
+    if (pix.length < 200) return null;
+    pix.sort((a, b) => b[3] - a[3]);
+    const top = pix.slice(0, pix.length >> 1), sum = [0, 0, 0];
+    top.forEach((p) => { sum[0] += p[0]; sum[1] += p[1]; sum[2] += p[2]; });
+    const n = top.length;
+    const g = FACE_RGB.map((t, k) => Math.max(0.5, Math.min(2.2, t / (sum[k] / n))));
+    return g.every((x) => Math.abs(x - 1) < 0.08) ? null : g;      // no real cast: nothing to correct
+  }
+  function look(px) {
+    let r1 = null;
+    if (cast) {
+      r1 = analyse(tinted(px, cast));
+      if (r1.status !== 'nojars' && r1.board) return r1;
+    }
+    const r0 = analyse(px);
+    if (r0.status !== 'nojars' && r0.board) { cast = null; return r0; }   // reads fine as it is
+    return r1 && r1.status !== 'nojars' ? r1 : r0;
+  }
+
   function analyse({ data, w, h, src, scale }) {
     const n = w * h, { H, S, V } = toHsv(data, n);
-    const isCyan = (i, vmin) => H[i] > 172 && H[i] < 208 && S[i] > 0.12 && V[i] > vmin;
+    const F = FACE, isCyan = (i, vmin) => H[i] > F.h0 && H[i] < F.h1 && S[i] > 0.12 && V[i] > vmin - F.dv;
     const mask = new Uint8Array(n);
-    for (let i = 0; i < n; i++) mask[i] = isCyan(i, 0.62) && S[i] < 0.55 ? 1 : 0;
+    for (let i = 0; i < n; i++) mask[i] = isCyan(i, 0.62) && S[i] < F.smax ? 1 : 0;
     const blobs = components(mask, w, h);
     // a jar's face is a diamond (half its box) with a berry in the middle: about 0.3 to 0.6 of its box is cyan
     let cand = blobs.filter((c) => c.n > 60 && c.w / c.h > 0.6 && c.w / c.h < 1.6 && c.fill > 0.3 && c.fill < 0.68);
@@ -572,8 +620,11 @@
       grp = grp.sort((a, b) => a.cx - b.cx);
       const ns = grp.map((d) => d.n), gaps = grp.slice(1).map((d, i) => d.cx - grp[i].cx);
       if (Math.max(...ns) / Math.min(...ns) > 3.0) continue;   // perspective: near jars look bigger
-      const cys = grp.map((d) => d.cy);
-      if (Math.max(...cys) - Math.min(...cys) > 0.5 * mean(grp.map((d) => d.h))) continue;
+      // in a straight row: the phone may be tilted a little, so measure from the line through the end jars
+      const cys = grp.map((d) => d.cy), slope = (cys[4] - cys[0]) / (grp[4].cx - grp[0].cx || 1);
+      if (Math.abs(slope) > 0.36) continue;                       // more than 20 degrees: not the jar row
+      const off = grp.map((d) => Math.abs(d.cy - (cys[0] + slope * (d.cx - grp[0].cx))));
+      if (Math.max(...off) > 0.25 * mean(grp.map((d) => d.h))) continue;
       const ratio = mean(gaps) / mean(grp.map((d) => d.w));
       if (ratio < 1.05 || ratio > 2.3) continue;
       const score = std(gaps) / mean(gaps) + 0.5 * std(ns) / mean(ns);
@@ -716,14 +767,14 @@
     // (dice mid-roll find nothing, and trying three ways each time would slow the camera down)
     const all = lastRot ? [lastRot, 0, -lastRot] : [0, 1, -1];
     if (now - seenAt < 2000) {
-      const r = lastRot ? unturn(analyse(readPixels(rotated(src, lastRot))), lastRot) : analyse(readPixels(src));
+      const r = lastRot ? unturn(look(readPixels(rotated(src, lastRot))), lastRot) : look(readPixels(src));
       if (r.status !== 'nojars' && r.board) { seenAt = now; return r; }
       if (r.status === 'nojars') return r;
       // jars but no scorecard: maybe the phone was just turned; look every way
     }
     let first = null, jarsOnly = null;
     for (const rot of all) {
-      const r = rot ? unturn(analyse(readPixels(rotated(src, rot))), rot) : analyse(readPixels(src));
+      const r = rot ? unturn(look(readPixels(rotated(src, rot))), rot) : look(readPixels(src));
       if (r.status !== 'nojars' && r.board) { lastRot = rot; seenAt = now; return r; }
       if (r.status !== 'nojars' && !jarsOnly) jarsOnly = r;
       if (rot === 0 || !first) first = r;
@@ -731,6 +782,14 @@
     // no scorecard anywhere (dice mid-roll, a hand in the way): trust jars only from the way the game
     // was last seen, so a sideways game can't be misread as an upright one
     if (jarsOnly && (jarsOnly.rot || 0) === lastRot) return jarsOnly;
+    // nothing found: maybe a colour cast. Measure it from the jar row (the way the game was last seen)
+    if (!jarsOnly) {
+      const px = lastRot ? readPixels(rotated(src, lastRot)) : readPixels(src), g = findCast(px);
+      if (g) {
+        const r = analyse(tinted(px, g)), out = lastRot ? unturn(r, lastRot) : r;
+        if (r.status !== 'nojars' && r.board) { cast = g; seenAt = now; return out; }
+      }
+    }
     if (!first) return { status: 'nojars', cut: null };
     return first.status === 'nojars' ? first : { status: 'nojars', cut: null };
   }
@@ -742,6 +801,7 @@
     // internals of the SCORE reader, for the tests and the template maker
     _ocr: { readField, shape, classify, GW, GH, OW, OH, last: () => lastField, lastP: () => lastP,
       setTemplates: (t) => { TEMPLATES = t; TPL = null; }, setSure: (s, m) => { MIN_SIM = s; MIN_MARGIN = m; }, setBox: (p, t, ds) => { PAD = p; INK_T = t; DESKEW = ds !== 0; } },
+    _cast: () => cast,
     _counter: { last: () => lastCounter, setTemplates: (t) => { COUNTER_TPL = t; CTPL = null; } },
   };
 })(typeof window !== 'undefined' ? window : globalThis);
