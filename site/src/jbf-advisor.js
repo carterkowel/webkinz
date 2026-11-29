@@ -74,6 +74,7 @@
   .bx input { width:100%; border:1px solid var(--line); border-radius:6px; padding:2px 4px; background:var(--bg); }
   .note { font-size:.78rem; color:var(--muted); }
   .cam { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .resume { background:var(--accent); color:var(--accent-ink, #fff); border:0; border-radius:14px; min-height:52px; font-weight:800; font-size:1.05rem; cursor:pointer; }
   .camlabel { display:inline-flex; align-items:center; gap:6px; border:1.5px solid var(--accent); color:var(--accent); border-radius:10px; padding:7px 12px; cursor:pointer; font-weight:800; font-size:.9rem; }
   .camlabel:focus-within { outline:3px solid var(--accent); outline-offset:2px; }
   .cammsg { font-size:.82rem; color:var(--ink2); flex:1 1 12rem; min-width:0; } .cammsg.err { color:#c0392b; }
@@ -344,8 +345,10 @@
       } else {
         adviceHtml = `<div class="advice"><div class="why">Tap the berries in your jars, left to right. ${s.roll > 1 ? 'Locked jars are already filled in.' : ''}</div></div>`;
       }
+      // the live camera was closed partway through a game (maybe by accident): one tap gets it back
+      const resume = this.liveClosed && liveOK && this.mask !== 511 ? '<button class="resume" data-act="live">Back to the live camera</button>' : '';
       this.root.querySelector('.app').innerHTML = `
-      <div class="stack">
+      <div class="stack">${resume}
         <div class="stack" style="gap:6px"><div class="lab">Goal</div>
           <div class="goals" role="group" aria-label="Goal">${GOALS.map((g) => `<button class="goal" data-goal="${g.id}" aria-pressed="${s.goal === g.id}">
             ${g.tag ? `<i>${g.tag}</i>` : ''}<b>${g.label}</b><span>${g.sub}</span></button>`).join('')}</div>
@@ -401,10 +404,10 @@
       live.innerHTML = `<div class="stage"><video playsinline muted autoplay></video><svg class="ov" aria-hidden="true"></svg></div>
         <div class="ltop"><span class="lstat">Starting the camera…</span><button class="lclose">Close</button></div>
         <div class="lbot" aria-live="polite"><div class="lwhat">Starting the camera…</div><div class="lwhy"></div></div>`;
-      live.hidden = false; this.liveOn = true; this.L = null;
+      live.hidden = false; this.liveOn = true; this.liveClosed = false; this.L = null;
       // full screen where the browser allows it (Android); iPhones keep the browser bars
       try { if (live.requestFullscreen && !document.fullscreenElement) live.requestFullscreen().catch(() => {}); } catch (e) { /* optional */ }
-      live.querySelector('.lclose').addEventListener('click', () => this.stopLive());
+      live.querySelector('.lclose').addEventListener('click', () => { this.stopLive(); this.liveClosed = true; this.render(); });
       // the status line's roll and score can be tapped, for the rare time the camera can't tell
       live.querySelector('.ltop').addEventListener('click', (e) => {
         const b = e.target.closest('[data-l]');
@@ -418,31 +421,57 @@
       this.onResize = () => this.renderLive();
       addEventListener('resize', this.onResize);
       const video = live.querySelector('video');
-      try {
-        this.stream = await navigator.mediaDevices.getUserMedia({ audio: false,
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
-      } catch (e) {
+      if (!(await this.openCamera(video))) {
         this.stopLive();
         this.cam = { msg: 'The camera was blocked. Allow camera access for this page in your browser settings, or use "Read jars from a photo".', err: true };
         this.render(); return;
       }
       if (!this.liveOn) { this.stream.getTracks().forEach((t) => t.stop()); this.stream = null; return; }
-      video.srcObject = this.stream;
-      try { await video.play(); } catch (e) { /* muted autoplay is allowed */ }
-      try { this.wake = await navigator.wakeLock.request('screen'); } catch (e) { /* optional: keeps the phone screen on */ }
+      // The phone stops the camera when the screen locks or another app comes up. When the page is back,
+      // start it again by itself: the game in progress is kept.
+      this.onVisible = () => { if (document.visibilityState === 'visible' && this.liveOn) this.reopenCamera(); };
+      document.addEventListener('visibilitychange', this.onVisible);
       this.liveReset();
       const tick = () => {
         if (!this.liveOn) return;
         const t0 = performance.now();
         if (video.readyState >= 2 && video.videoWidth) {
-          try { this.liveFrame(JBFCamera.readFrame(video), video.videoHeight > video.videoWidth); } catch (e) { /* skip a bad frame */ }
+          // upright: the phone is held upright, so the game is small in the picture (not when it was read sideways)
+          try { const r = JBFCamera.readFrame(video); this.liveFrame(r, !r.rot && video.videoHeight > video.videoWidth); } catch (e) { /* skip a bad frame */ }
         }
         this.timer = setTimeout(tick, Math.max(40, 150 - (performance.now() - t0)));   // about 4 to 6 frames a second on a phone
       };
       tick();
     }
+    async openCamera(video) {
+      try {
+        this.stream = await navigator.mediaDevices.getUserMedia({ audio: false,
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+      } catch (e) { return false; }
+      // a camera that stops by itself (another app took it, the phone paused it) is started again
+      this.stream.getVideoTracks().forEach((t) => t.addEventListener('ended', () => {
+        if (this.liveOn && document.visibilityState === 'visible') setTimeout(() => this.reopenCamera(), 500);
+      }));
+      video.srcObject = this.stream;
+      try { await video.play(); } catch (e) { /* muted autoplay is allowed */ }
+      try { if (this.wake) this.wake.release().catch(() => {}); this.wake = await navigator.wakeLock.request('screen'); } catch (e) { /* optional: keeps the phone screen on */ }
+      return true;
+    }
+    async reopenCamera() {
+      const live = this.root.querySelector('.live'), video = live && live.querySelector('video');
+      if (!video || this.reopening) return;
+      const ok = this.stream && this.stream.getVideoTracks().some((t) => t.readyState === 'live') && !video.paused;
+      if (ok) { try { if (!this.wake || this.wake.released) this.wake = await navigator.wakeLock.request('screen'); } catch (e) { /* optional */ } return; }
+      this.reopening = true;
+      if (this.stream) this.stream.getTracks().forEach((t) => t.stop());
+      const lw = live.querySelector('.lwhat'); if (lw) lw.textContent = 'Restarting the camera…';
+      const started = await this.openCamera(video);
+      this.reopening = false;
+      if (!started && this.liveOn) { this.stopLive(); this.cam = { msg: 'The camera stopped. Tap "Live camera" to start it again.', err: true }; this.render(); }
+    }
     stopLive() {
       this.liveOn = false; clearTimeout(this.timer);
+      if (this.onVisible) { document.removeEventListener('visibilitychange', this.onVisible); this.onVisible = null; }
       if (this.onResize) { removeEventListener('resize', this.onResize); this.onResize = null; }
       if (this.stream) { this.stream.getTracks().forEach((t) => t.stop()); this.stream = null; }
       if (this.wake) { this.wake.release().catch(() => {}); this.wake = null; }

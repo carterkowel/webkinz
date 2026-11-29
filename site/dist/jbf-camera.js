@@ -674,10 +674,71 @@
     try { return await p; } finally { setTimeout(() => URL.revokeObjectURL(url), 0); }
   }
 
+  // ---- a game that looks sideways ------------------------------------------------------------------
+  // With the phone's rotation lock on, turning the phone sideways leaves the page upright, so the game
+  // appears turned 90 degrees in the camera picture. When no jars are found, try the picture turned a
+  // quarter turn each way, and map what was found back onto the picture as the camera sees it.
+  // The way that worked last is tried first next time.
+  let rotCanvas = null, lastRot = 0;
+  function rotated(src, rot) {          // rot 1: turned clockwise, -1: anticlockwise
+    const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
+    const c = rotCanvas || (rotCanvas = document.createElement('canvas'));
+    if (c.width !== sh || c.height !== sw) { c.width = sh; c.height = sw; }
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (rot === 1) ctx.setTransform(0, 1, -1, 0, sh, 0); else ctx.setTransform(0, -1, 1, 0, 0, sw);
+    ctx.drawImage(src, 0, 0, sw, sh);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    return c;
+  }
+  // fractions in the turned picture -> fractions in the camera picture
+  function unturn(r, rot) {
+    const pt = rot === 1 ? ([x, y]) => [y, 1 - x] : ([x, y]) => [1 - y, x];
+    const rect = (b) => (rot === 1 ? { x: b.y, y: 1 - b.x - b.w, w: b.h, h: b.w } : { x: 1 - b.y - b.h, y: b.x, w: b.h, h: b.w });
+    // which edge of the camera picture each edge of the turned one is
+    const E = rot === 1 ? { top: 'left', bottom: 'right', left: 'bottom', right: 'top' } : { top: 'right', bottom: 'left', left: 'top', right: 'bottom' };
+    const out = { ...r, rot };
+    if (r.boxes) out.boxes = r.boxes.map(rect);
+    if (r.cut) out.cut = E[r.cut];
+    if (r.view) { const o = {}; for (const k in r.view.out) o[E[k]] = r.view.out[k]; out.view = { ...r.view, out: o }; }
+    if (r.board && r.board.quads) {
+      const q = r.board.quads, m = (a) => a.map(pt);
+      out.board = { ...r.board, quads: { roll: m(q.roll), score: m(q.score), cells: q.cells.map(m) } };
+    }
+    return out;
+  }
+  // A real read finds the scorecard too. A sideways game can fool the jar search (the scorecard's
+  // basket icons are cyan as well), so keep looking while the scorecard hasn't been found.
+  let seenAt = -1e9;
+  function readAnyWay(src) {
+    const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    // seen with its scorecard in the last 2 s: the phone hasn't been turned, so only look that way
+    // (dice mid-roll find nothing, and trying three ways each time would slow the camera down)
+    const all = lastRot ? [lastRot, 0, -lastRot] : [0, 1, -1];
+    if (now - seenAt < 2000) {
+      const r = lastRot ? unturn(analyse(readPixels(rotated(src, lastRot))), lastRot) : analyse(readPixels(src));
+      if (r.status !== 'nojars' && r.board) { seenAt = now; return r; }
+      if (r.status === 'nojars') return r;
+      // jars but no scorecard: maybe the phone was just turned; look every way
+    }
+    let first = null, jarsOnly = null;
+    for (const rot of all) {
+      const r = rot ? unturn(analyse(readPixels(rotated(src, rot))), rot) : analyse(readPixels(src));
+      if (r.status !== 'nojars' && r.board) { lastRot = rot; seenAt = now; return r; }
+      if (r.status !== 'nojars' && !jarsOnly) jarsOnly = r;
+      if (rot === 0 || !first) first = r;
+    }
+    // no scorecard anywhere (dice mid-roll, a hand in the way): trust jars only from the way the game
+    // was last seen, so a sideways game can't be misread as an upright one
+    if (jarsOnly && (jarsOnly.rot || 0) === lastRot) return jarsOnly;
+    if (!first) return { status: 'nojars', cut: null };
+    return first.status === 'nojars' ? first : { status: 'nojars', cut: null };
+  }
+
   root.JBFCamera = {
-    read: async (src) => analyse(readPixels(await toImage(src))),
-    // one frame of a live <video>, synchronously (about 30 ms)
-    readFrame: (video) => analyse(readPixels(video)),
+    read: async (src) => readAnyWay(await toImage(src)),
+    // one frame of a live <video>, synchronously (about 30 ms; up to three times that while no game is in view)
+    readFrame: (video) => readAnyWay(video),
     // internals of the SCORE reader, for the tests and the template maker
     _ocr: { readField, shape, classify, GW, GH, OW, OH, last: () => lastField, lastP: () => lastP,
       setTemplates: (t) => { TEMPLATES = t; TPL = null; }, setSure: (s, m) => { MIN_SIM = s; MIN_MARGIN = m; }, setBox: (p, t, ds) => { PAD = p; INK_T = t; DESKEW = ds !== 0; } },
