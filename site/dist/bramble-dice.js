@@ -302,7 +302,13 @@
       Object.assign(this.board, { tab, loading: true, err: null });
       this.render();
       try {
-        this.board.rows = tab === 'score' ? await this.lb.top('score', 'DESCENDING') : await this.lb.top('lost', 'ASCENDING');
+        // each player's best game, so one busy player can't fill the board (ties: whoever posted first)
+        const rows = tab === 'score' ? await this.lb.top('score', 'DESCENDING', 200) : await this.lb.top('lost', 'ASCENDING', 200);
+        const t = (r) => (r.ts ? Date.parse(r.ts) : 0);
+        rows.sort(tab === 'score' ? (a, b) => b.score - a.score || t(a) - t(b) : (a, b) => a.lost - b.lost || t(a) - t(b));
+        const best = new Map();
+        rows.forEach((r) => { const k = String(r.name).trim().toLowerCase(); if (best.has(k)) best.get(k).n++; else best.set(k, { ...r, n: 1 }); });
+        this.board.rows = [...best.values()].slice(0, 15);
       } catch (e) {
         this.board.rows = null;
         this.board.err = "Couldn't reach the leaderboard. Check your connection and try again.";
@@ -445,13 +451,13 @@
       else if (!b.rows || !b.rows.length) body = '<div class="msg">No scores yet. Finish a game with the coach off to be first.</div>';
       else body = `<ol class="board">${b.rows.map((r) => `<li class="${r.name === me ? 'me' : ''}"><span>${esc(r.name)}</span>
           <span class="val">${b.tab === 'score' ? r.score : Number(r.lost).toFixed(1)}</span>
-          <span class="sub">${b.tab === 'score' ? `gave away ${Number(r.lost).toFixed(1)} points` : `scored ${r.score}`}${r.ts ? ' · ' + new Date(r.ts).toLocaleDateString() : ''}</span></li>`).join('')}</ol>`;
+          <span class="sub">${b.tab === 'score' ? `gave away ${Number(r.lost).toFixed(1)} points` : `scored ${r.score}`}${r.ts ? ' · ' + new Date(r.ts).toLocaleDateString() : ''}${r.n > 1 ? ` · best of ${r.n} posted` : ''}</span></li>`).join('')}</ol>`;
       return `<div class="panel" aria-live="polite">
         <div class="tabs" role="group" aria-label="Leaderboard">
           <button data-tab="score" aria-pressed="${b.tab === 'score'}">Top scores</button>
           <button data-tab="lost" aria-pressed="${b.tab === 'lost'}">Sharpest games</button></div>
         ${window.BRAMBLE_LEADERBOARD && window.BRAMBLE_LEADERBOARD.notice ? `<div class="notice">${esc(window.BRAMBLE_LEADERBOARD.notice)}</div>` : ''}
-        <div class="msg">${b.tab === 'score' ? 'Highest single-game scores.' : 'Fewest points given away compared with perfect play: the skill board, with luck taken out.'} Coach-off games only.</div>
+        <div class="msg">${b.tab === 'score' ? 'Highest single-game scores, each player’s best.' : 'Fewest points given away compared with perfect play: the skill board, with luck taken out. Each player’s best.'} Coach-off games only.</div>
         ${body}${this.claimsList()}</div>`;
     }
     claimsList() {

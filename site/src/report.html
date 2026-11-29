@@ -458,9 +458,9 @@ footer { padding-top: 3rem; display: grid; gap: 0.6rem; font-size: 0.9rem; color
     const host = $('ladder'); host.innerHTML = '';
     rows.forEach((r) => {
       const row = document.createElement('div'); row.className = 'lrow'; row.tabIndex = 0; row.setAttribute('role', 'listitem');
-      const detail = `<b>${r.name}</b>: average ${r.mean.toFixed(1)} · reaches 121 in ${pct(r.p121)} · 141 in ${pct(r.p141)}` +
+      const detail = `<b>${r.name}</b>: ${r.actual !== undefined ? 'decisions worth' : 'average'} ${r.mean.toFixed(1)} · reaches 121 in ${pct(r.p121)} · 141 in ${pct(r.p141)}` +
         (r.lost == null ? '' : ` · gives up ${r.lost.toFixed(1)} points a game vs perfect`) +
-        (r.games < 100 ? ` · only ${r.games} games, so luck plays a big part` : '') +
+        (r.games < 100 && r.actual === undefined ? ` · only ${r.games} games, so luck plays a big part` : '') +
         (r.live ? ' · ' + r.live : '') +
         (/most Moonberries/.test(r.name) ? ` · ${D.moon_per_game.toFixed(2)} Moonberries a game, the most of any strategy` : '');
       row.setAttribute('aria-label', detail.replace(/<[^>]+>/g, ''));
@@ -501,9 +501,14 @@ footer { padding-top: 3rem; display: grid; gap: 0.6rem; font-size: 0.9rem; color
     try { st = await stats(cfg.plays || 'plays'); } catch (e) { /* not set up yet */ }
     if (!st || st.n < 10) { try { st = await stats(cfg.collection || 'scores'); all = false; } catch (e) { return; } }
     if (!st) return;
-    liveRows = [{ name: `Bramble Dice players, ${st.n.toLocaleString()} game${st.n === 1 ? '' : 's'}`, mean: st.mean, p121: st.p121, p141: st.p141,
-      lost: st.lost, games: st.n, group: 'real',
-      live: all ? 'live: every Bramble Dice game finished with the coach off' : 'live from the leaderboard: coach-off games players chose to post, so it leans toward good games' }];
+    // The bar is what players' decisions are worth: perfect play's average minus the points they give away.
+    // Their actual average runs high: only finished games count, and a game that starts badly often gets
+    // restarted. Points given away grade every move, so they don't care which games were finished.
+    if (st.lost === null) return;
+    liveRows = [{ name: `Bramble Dice players, ${st.n.toLocaleString()} game${st.n === 1 ? '' : 's'}`, mean: D.mean_opt - st.lost, p121: st.p121, p141: st.p141,
+      lost: st.lost, games: st.n, group: 'real', actual: st.mean,
+      live: (all ? 'live: every Bramble Dice game finished with the coach off' : 'live from the leaderboard: coach-off games players chose to post')
+        + `. The bar is what their decisions are worth (${D.mean_opt.toFixed(1)} minus the points given away); their actual average is ${st.mean.toFixed(1)}, which runs high because only finished games count and bad starts often get restarted` }];
     drawLadder();
   }
   window.addEventListener('load', () => {
