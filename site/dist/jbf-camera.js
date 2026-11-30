@@ -16,7 +16,7 @@
  *
  * How it works: the dice faces are a distinctive light cyan. We find cyan blobs, keep the
  * diamond-shaped ones, pick the five that form an evenly spaced row, then classify each by the
- * coloured pixels inside (red / yellow / green / purple berry, or a grey-black Fly in the middle).
+ * coloured pixels inside (red / yellow / green berry, a light purple Moonberry, or a Fly: dark body, white wings).
  * A red lid just above a jar means it is locked. Dice that are mid-roll are tilted and blurred,
  * so they fail the shape test and the photo is rejected rather than misread.
  * From the jar row it then finds the scorecard, the ROLL button, the roll counter and the SCORE field,
@@ -644,7 +644,14 @@
     const jars = [], locked = [], detail = [];
     // where each jar is, as fractions of the frame (for drawing on top of a live camera view)
     const boxes = best.grp.map((d) => ({ x: d.x0 / w, y: d.y0 / h, w: d.w / w, h: d.h / h }));
+    const luma = (i) => 0.299 * data[4 * i] + 0.587 * data[4 * i + 1] + 0.114 * data[4 * i + 2];
     for (const d of best.grp) {
+      // The Moonberry is light purple. The Fly's body and the face's outline are dark indigo, and some cameras
+      // (filming a screen, blues come out violet) turn that indigo the Moonberry's hue. So a Moonberry pixel
+      // is told by being light next to the face, not by its exact hue: at least 0.62 of the face's brightness.
+      let fy = 0, fn = 0;
+      for (let y = d.y0; y <= d.y1; y++) for (let x = d.x0; x <= d.x1; x++) { const i = y * w + x; if (mask[i]) { fy += luma(i); fn++; } }
+      const lightMin = 0.62 * (fy / Math.max(fn, 1));
       // berry colour inside the face (inset 15%)
       const cnt = { J: 0, S: 0, P: 0, M: 0 }; let tot = 0;
       for (let y = Math.floor(d.y0 + 0.15 * d.h); y < d.y1 - 0.15 * d.h; y++) {
@@ -653,7 +660,7 @@
           if ((hh < 18 || hh > 340) && ss > 0.45 && vv > 0.3) cnt.J++;
           else if (hh >= 25 && hh < 62 && ss > 0.45 && vv > 0.5) cnt.S++;
           else if (hh >= 62 && hh < 150 && ss > 0.3 && vv > 0.3) cnt.P++;
-          else if (hh >= 245 && hh < 320 && ss > 0.18 && vv > 0.3) cnt.M++;
+          else if (hh >= 225 && hh < 330 && ss > 0.18 && vv > 0.3 && luma(i) >= lightMin) cnt.M++;
         }
       }
       const k = Object.keys(cnt).reduce((a, b) => (cnt[b] > cnt[a] ? b : a));
@@ -802,6 +809,7 @@
     _ocr: { readField, shape, classify, GW, GH, OW, OH, last: () => lastField, lastP: () => lastP,
       setTemplates: (t) => { TEMPLATES = t; TPL = null; }, setSure: (s, m) => { MIN_SIM = s; MIN_MARGIN = m; }, setBox: (p, t, ds) => { PAD = p; INK_T = t; DESKEW = ds !== 0; } },
     _cast: () => cast,
+    _jars: (px) => analyse(px),        // { data (RGBA), w, h } with the short side 720 pixels; for test_jars.js
     _counter: { last: () => lastCounter, setTemplates: (t) => { COUNTER_TPL = t; CTPL = null; } },
   };
 })(typeof window !== 'undefined' ? window : globalThis);
